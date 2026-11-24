@@ -1,0 +1,40 @@
+# .NET
+*.user
+*.userosscache
+*.sln.docstates
+bin/
+obj/
+.out/
+TestResults/
+*.trx
+*.nupkg
+*.nuget.props
+*.nuget.targets
+
+# Visual Studio
+.vs/
+*.suo
+*.csproj.user
+*.Cache
+
+# User secrets
+secrets.json
+
+# Environment
+.env
+*.env
+
+# Docker
+.docker/
+
+# IDE
+.idea/
+.vscode/settings.json
+
+# macOS
+.DS_Store
+
+# Playwright
+playwright-report/
+test-results/
+node_modules/

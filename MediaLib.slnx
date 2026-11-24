@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MediaLib.Api/MediaLib.Api.csproj" />
+    <Project Path="src/MediaLib.Application/MediaLib.Application.csproj" />
+    <Project Path="src/MediaLib.Domain/MediaLib.Domain.csproj" />
+    <Project Path="src/MediaLib.Infrastructure/MediaLib.Infrastructure.csproj" />
+    <Project Path="src/MediaLib.Shared/MediaLib.Shared.csproj" />
+    <Project Path="src/MediaLib.Web.Client/MediaLib.Web.Client.csproj" />
+    <Project Path="src/MediaLib.Web/MediaLib.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MediaLib.Api.IntegrationTests/MediaLib.Api.IntegrationTests.csproj" />
+    <Project Path="tests/MediaLib.Application.Tests/MediaLib.Application.Tests.csproj" />
+    <Project Path="tests/MediaLib.ArchTests/MediaLib.ArchTests.csproj" />
+    <Project Path="tests/MediaLib.Domain.Tests/MediaLib.Domain.Tests.csproj" />
+    <Project Path="tests/MediaLib.E2E/MediaLib.E2E.csproj" />
+    <Project Path="tests/MediaLib.Web.Tests/MediaLib.Web.Tests.csproj" />
+  </Folder>
+</Solution>

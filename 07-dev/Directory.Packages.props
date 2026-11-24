@@ -14,17 +14,19 @@
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.0" />
-    <!-- Tiers : version à résoudre via `dotnet package search` -->
-    <PackageVersion Include="Scalar.AspNetCore" Version="*-REMPLACER" />
-    <PackageVersion Include="Serilog.AspNetCore" Version="*-REMPLACER" />
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="*-REMPLACER" />
-    <PackageVersion Include="Yarp.ReverseProxy" Version="*-REMPLACER" />
-    <PackageVersion Include="Testcontainers.MsSql" Version="*-REMPLACER" />
-    <PackageVersion Include="xunit.v3" Version="*-REMPLACER" />
-    <PackageVersion Include="Shouldly" Version="*-REMPLACER" />
-    <PackageVersion Include="bunit" Version="*-REMPLACER" />
-    <PackageVersion Include="Microsoft.Playwright" Version="*-REMPLACER" />
-    <PackageVersion Include="NetArchTest.Rules" Version="*-REMPLACER" />
-    <PackageVersion Include="Respawn" Version="*-REMPLACER" />
+    <!-- Tiers : versions résolues pour .NET 10 -->
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.0" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="2.0.12" />
+    <PackageVersion Include="Serilog.AspNetCore" Version="8.0.1" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.4.0" />
+    <PackageVersion Include="Yarp.ReverseProxy" Version="2.1.0" />
+    <PackageVersion Include="Testcontainers.MsSql" Version="4.2.0" />
+    <PackageVersion Include="xunit.v3" Version="3.1.0" />
+    <PackageVersion Include="Shouldly" Version="4.2.1" />
+    <PackageVersion Include="bunit" Version="1.35.3" />
+    <PackageVersion Include="Microsoft.Playwright" Version="1.49.0" />
+    <PackageVersion Include="NetArchTest.Rules" Version="1.3.2" />
+    <PackageVersion Include="Respawn" Version="6.0.0" />
   </ItemGroup>
 </Project>
