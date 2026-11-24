@@ -1,4 +1,5 @@
 using MediaLib.Shared;
+using MediaLib.Shared.Dto;
 
 namespace MediaLib.Web.Client.Api;
 
