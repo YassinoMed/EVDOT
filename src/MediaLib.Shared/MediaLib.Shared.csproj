@@ -6,6 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <RootNamespace>MediaLib.Shared</RootNamespace>
+    <!-- CA1716 : 'Shared' est un nom de projet imposé par le spec ; le risque de conflit de langage est acceptable -->
+    <NoWarn>CA1716</NoWarn>
   </PropertyGroup>
 
   

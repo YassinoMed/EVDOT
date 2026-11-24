@@ -1,13 +1,22 @@
 @inherits LayoutComponentBase
 
-<div class="page">
-    <div class="sidebar">
+<div class="layout">
+    <aside class="sidebar">
+        <div class="brand">
+            <a href="/" class="brand-link">MediaLib</a>
+        </div>
         <NavMenu />
-    </div>
+    </aside>
 
     <div class="main">
-        <div class="content-row">
+        <header class="topbar">
+            <div class="user-area">
+                <a href="/connexion" class="btn btn-primary btn-sm">Connexion</a>
+            </div>
+        </header>
+
+        <main class="content">
             @Body
-        </div>
+        </main>
     </div>
 </div>

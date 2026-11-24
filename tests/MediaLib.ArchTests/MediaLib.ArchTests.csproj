@@ -19,8 +19,10 @@
     <ProjectReference Include="..\..\src\MediaLib.Api\MediaLib.Api.csproj" />
     <ProjectReference Include="..\..\src\MediaLib.Web\MediaLib.Web.csproj" />
     <ProjectReference Include="..\..\src\MediaLib.Web.Client\MediaLib.Web.Client.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NetArchTest.Rules" />
-    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="Shouldly" />
   </ItemGroup>
 
