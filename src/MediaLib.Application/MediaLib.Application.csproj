@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MediaLib.Domain\MediaLib.Domain.csproj" />
+    <ProjectReference Include="..\MediaLib.Shared\MediaLib.Shared.csproj" />
   </ItemGroup>
 
 </Project>

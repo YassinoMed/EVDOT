@@ -1,0 +1,278 @@
+namespace MediaLib.Infrastructure.Services;
+
+using MediaLib.Application.Ports;
+using MediaLib.Domain.Entities;
+using MediaLib.Infrastructure.Data;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+public sealed class EfUtilisateurRepository : IUtilisateurRepository
+{
+    private readonly UserManager<AppUser> _userManager;
+    private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly SignInManager<AppUser> _signInManager;
+
+    public EfUtilisateurRepository(
+        UserManager<AppUser> userManager,
+        RoleManager<IdentityRole> roleManager,
+        SignInManager<AppUser> signInManager)
+    {
+        _userManager = userManager;
+        _roleManager = roleManager;
+        _signInManager = signInManager;
+    }
+
+    public async Task<Utilisateur?> TrouverParEmailAsync(
+        string email,
+        CancellationToken ct = default)
+    {
+        var utilisateur = await _userManager.FindByEmailAsync(email.Trim()).ConfigureAwait(false);
+        return utilisateur is null ? null : Mapper(utilisateur);
+    }
+
+    public async Task<Utilisateur?> TrouverParIdAsync(
+        string id,
+        CancellationToken ct = default)
+    {
+        var utilisateur = await _userManager.FindByIdAsync(id).ConfigureAwait(false);
+        return utilisateur is null ? null : Mapper(utilisateur);
+    }
+
+    public async Task<IReadOnlyList<Utilisateur>> ListerAsync(CancellationToken ct = default)
+    {
+        var utilisateurs = await _userManager.Users
+            .AsNoTracking()
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        return utilisateurs.Select(Mapper).ToList();
+    }
+
+    public async Task<IReadOnlyList<string>> RolesAsync(
+        string utilisateurId,
+        CancellationToken ct = default)
+    {
+        var utilisateur = await _userManager.FindByIdAsync(utilisateurId).ConfigureAwait(false);
+        return utilisateur is null
+            ? []
+            : (await _userManager.GetRolesAsync(utilisateur).ConfigureAwait(false)).ToList();
+    }
+
+    public async Task<bool> VerifierMotDePasseAsync(
+        Utilisateur utilisateur,
+        string motDePasse,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(utilisateur);
+        var appUser = await _userManager.FindByIdAsync(utilisateur.Id).ConfigureAwait(false);
+        if (appUser is null)
+        {
+            return false;
+        }
+
+        var resultat = await _signInManager
+            .CheckPasswordSignInAsync(appUser, motDePasse, lockoutOnFailure: true)
+            .ConfigureAwait(false);
+        return resultat.Succeeded;
+    }
+
+    public async Task CreerAsync(
+        Utilisateur utilisateur,
+        string motDePasse,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(utilisateur);
+        var appUser = new AppUser
+        {
+            Id = utilisateur.Id,
+            UserName = utilisateur.Email,
+            Email = utilisateur.Email,
+            Nom = utilisateur.Nom,
+            Prenom = utilisateur.Prenom,
+            DateInscription = utilisateur.DateInscription,
+            Actif = utilisateur.Actif,
+            EmailConfirmed = true,
+            LockoutEnabled = true,
+        };
+
+        var resultat = await _userManager.CreateAsync(appUser, motDePasse).ConfigureAwait(false);
+        if (!resultat.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join("; ", resultat.Errors.Select(erreur => erreur.Description)));
+        }
+    }
+
+    public async Task RemplacerRolesAsync(
+        string utilisateurId,
+        IReadOnlyCollection<string> roles,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(roles);
+        var utilisateur = await _userManager.FindByIdAsync(utilisateurId).ConfigureAwait(false);
+        if (utilisateur is null)
+        {
+            throw new InvalidOperationException("L'utilisateur à modifier est introuvable.");
+        }
+
+        var rolesActuels = await _userManager.GetRolesAsync(utilisateur).ConfigureAwait(false);
+        if (rolesActuels.Count > 0)
+        {
+            var resultatRetrait = await _userManager
+                .RemoveFromRolesAsync(utilisateur, rolesActuels)
+                .ConfigureAwait(false);
+            if (!resultatRetrait.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    string.Join("; ", resultatRetrait.Errors.Select(erreur => erreur.Description)));
+            }
+        }
+
+        foreach (var role in roles.Distinct(StringComparer.Ordinal))
+        {
+            if (!await _roleManager.RoleExistsAsync(role).ConfigureAwait(false))
+            {
+                var resultatCreation = await _roleManager
+                    .CreateAsync(new IdentityRole(role))
+                    .ConfigureAwait(false);
+                if (!resultatCreation.Succeeded)
+                {
+                    throw new InvalidOperationException(
+                        string.Join("; ", resultatCreation.Errors.Select(erreur => erreur.Description)));
+                }
+            }
+        }
+
+        if (roles.Count > 0)
+        {
+            var resultatAjout = await _userManager
+                .AddToRolesAsync(utilisateur, roles)
+                .ConfigureAwait(false);
+            if (!resultatAjout.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    string.Join("; ", resultatAjout.Errors.Select(erreur => erreur.Description)));
+            }
+        }
+    }
+
+    public async Task DefinirActivationAsync(
+        string utilisateurId,
+        bool actif,
+        CancellationToken ct = default)
+    {
+        var utilisateur = await _userManager.FindByIdAsync(utilisateurId).ConfigureAwait(false);
+        if (utilisateur is null)
+        {
+            throw new InvalidOperationException("L'utilisateur à modifier est introuvable.");
+        }
+
+        utilisateur.Actif = actif;
+        var resultat = await _userManager.UpdateAsync(utilisateur).ConfigureAwait(false);
+        if (!resultat.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join("; ", resultat.Errors.Select(erreur => erreur.Description)));
+        }
+    }
+
+    public async Task ChangerMotDePasseAsync(
+        string utilisateurId,
+        string nouveauMotDePasse,
+        CancellationToken ct = default)
+    {
+        var utilisateur = await _userManager.FindByIdAsync(utilisateurId).ConfigureAwait(false);
+        if (utilisateur is null)
+        {
+            throw new InvalidOperationException("L'utilisateur à modifier est introuvable.");
+        }
+
+        var token = await _userManager.GeneratePasswordResetTokenAsync(utilisateur).ConfigureAwait(false);
+        var resultat = await _userManager.ResetPasswordAsync(utilisateur, token, nouveauMotDePasse)
+            .ConfigureAwait(false);
+        if (!resultat.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join("; ", resultat.Errors.Select(erreur => erreur.Description)));
+        }
+    }
+
+    public async Task<int> CompterAsync(CancellationToken ct = default) =>
+        await _userManager.Users.CountAsync(ct).ConfigureAwait(false);
+
+    public async Task<bool> DeuxFacteursActifAsync(
+        string utilisateurId,
+        CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var utilisateur = await _userManager.FindByIdAsync(utilisateurId).ConfigureAwait(false);
+        return utilisateur is not null && utilisateur.TwoFactorEnabled;
+    }
+
+    public async Task<string?> ObtenirSecretTotpAsync(
+        string utilisateurId,
+        CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var utilisateur = await _userManager.FindByIdAsync(utilisateurId).ConfigureAwait(false);
+        return utilisateur?.TotpSecret;
+    }
+
+    public async Task DefinirSecretTotpAsync(
+        string utilisateurId,
+        string secret,
+        CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var utilisateur = await _userManager.FindByIdAsync(utilisateurId).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("L'utilisateur à modifier est introuvable.");
+        utilisateur.TotpSecret = secret;
+        var resultat = await _userManager.UpdateAsync(utilisateur).ConfigureAwait(false);
+        if (!resultat.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join("; ", resultat.Errors.Select(erreur => erreur.Description)));
+        }
+    }
+
+    public async Task ActiverDeuxFacteursAsync(
+        string utilisateurId,
+        CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var utilisateur = await _userManager.FindByIdAsync(utilisateurId).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("L'utilisateur à modifier est introuvable.");
+        utilisateur.TwoFactorEnabled = true;
+        var resultat = await _userManager.UpdateAsync(utilisateur).ConfigureAwait(false);
+        if (!resultat.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join("; ", resultat.Errors.Select(erreur => erreur.Description)));
+        }
+    }
+
+    public async Task DesactiverDeuxFacteursAsync(
+        string utilisateurId,
+        CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var utilisateur = await _userManager.FindByIdAsync(utilisateurId).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("L'utilisateur à modifier est introuvable.");
+        utilisateur.TwoFactorEnabled = false;
+        utilisateur.TotpSecret = null;
+        var resultat = await _userManager.UpdateAsync(utilisateur).ConfigureAwait(false);
+        if (!resultat.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join("; ", resultat.Errors.Select(erreur => erreur.Description)));
+        }
+    }
+
+    private static Utilisateur Mapper(AppUser utilisateur) => new(
+        utilisateur.Id,
+        utilisateur.Email ?? string.Empty,
+        utilisateur.Nom,
+        utilisateur.Prenom,
+        utilisateur.DateInscription,
+        utilisateur.Actif,
+        utilisateur.LockoutEnd);
+}

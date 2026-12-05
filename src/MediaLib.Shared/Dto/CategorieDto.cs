@@ -1,3 +1,4 @@
 namespace MediaLib.Shared.Dto;
 
-public record CategorieDto(int Id, string Nom);
+/// <summary>Représentation d'une catégorie.</summary>
+public sealed record CategorieDto(int Id, string Libelle);

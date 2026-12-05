@@ -1,0 +1,94 @@
+namespace MediaLib.Infrastructure.Data.Repositories;
+
+using MediaLib.Application.Ports;
+using MediaLib.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+public sealed class EfEmpruntRepository : IEmpruntRepository
+{
+    private readonly AppDbContext _db;
+
+    public EfEmpruntRepository(AppDbContext db) => _db = db;
+
+    public Task<Emprunt?> TrouverParIdAsync(int id, CancellationToken ct = default) =>
+        _db.Emprunts.FirstOrDefaultAsync(emprunt => emprunt.Id == id, ct);
+
+    public Task<List<Emprunt>> ParUtilisateurAsync(string utilisateurId, CancellationToken ct = default) =>
+        _db.Emprunts
+            .AsNoTracking()
+            .Where(emprunt => emprunt.UtilisateurId == utilisateurId)
+            .ToListAsync(ct);
+
+    public Task<int> CompterEnCoursParUtilisateurAsync(string utilisateurId, CancellationToken ct = default) =>
+        _db.Emprunts.CountAsync(
+            emprunt => emprunt.UtilisateurId == utilisateurId && emprunt.DateRetourEffective == null,
+            ct);
+
+    public Task<int> CompterParLivreAsync(int livreId, CancellationToken ct = default) =>
+        _db.Emprunts.CountAsync(emprunt => emprunt.LivreId == livreId, ct);
+
+    public Task<int> CompterEnCoursParLivreAsync(int livreId, CancellationToken ct = default) =>
+        _db.Emprunts.CountAsync(
+            emprunt => emprunt.LivreId == livreId && emprunt.DateRetourEffective == null,
+            ct);
+
+    public Task<List<Emprunt>> EnRetardAsync(DateTimeOffset maintenant, CancellationToken ct = default) =>
+        _db.Emprunts
+            .AsNoTracking()
+            .Where(emprunt => emprunt.DateRetourEffective == null && emprunt.DateRetourPrevue < maintenant)
+            .ToListAsync(ct);
+
+    public Task<List<Emprunt>> ListeAsync(CancellationToken ct = default) =>
+        _db.Emprunts.AsNoTracking().ToListAsync(ct);
+
+    public Task AjouterAsync(Emprunt emprunt, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(emprunt);
+        _db.Emprunts.Add(emprunt);
+        return Task.CompletedTask;
+    }
+
+    public Task<int> CompterAsync(CancellationToken ct = default) =>
+        _db.Emprunts.CountAsync(ct);
+
+    public Task<bool> AEmprunteAsync(string utilisateurId, int livreId, CancellationToken ct = default) =>
+        _db.Emprunts.AnyAsync(
+            e => e.UtilisateurId == utilisateurId && e.LivreId == livreId && e.DateRetourEffective == null,
+            ct);
+
+    public Task<int> CompterEnCoursAsync(CancellationToken ct = default) =>
+        _db.Emprunts.CountAsync(e => e.DateRetourEffective == null, ct);
+
+    public Task<int> CompterEnRetardAsync(DateTimeOffset maintenant, CancellationToken ct = default) =>
+        _db.Emprunts.CountAsync(
+            e => e.DateRetourEffective == null && e.DateRetourPrevue < maintenant,
+            ct);
+
+    public async Task<(List<Emprunt> Items, int Total)> RechercherAsync(
+        int page,
+        int taille,
+        bool enRetard,
+        DateTimeOffset maintenant,
+        CancellationToken ct = default)
+    {
+        var requete = _db.Emprunts.AsNoTracking();
+
+        if (enRetard)
+        {
+            requete = requete.Where(e => e.DateRetourEffective == null && e.DateRetourPrevue < maintenant);
+        }
+        else
+        {
+            requete = requete.Where(e => e.DateRetourEffective == null);
+        }
+
+        var total = await requete.CountAsync(ct);
+        var items = await requete
+            .OrderBy(e => e.DateRetourPrevue)
+            .Skip((page - 1) * taille)
+            .Take(taille)
+            .ToListAsync(ct);
+
+        return (items, total);
+    }
+}
