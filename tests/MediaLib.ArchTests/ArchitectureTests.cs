@@ -4,78 +4,109 @@ using Xunit;
 
 namespace MediaLib.ArchTests;
 
-public class ArchitectureTests
+public sealed class ArchitectureTests
 {
     private static readonly Assembly DomainAssembly = Assembly.Load("MediaLib.Domain");
     private static readonly Assembly SharedAssembly = Assembly.Load("MediaLib.Shared");
+    private static readonly Assembly ApplicationAssembly = Assembly.Load("MediaLib.Application");
     private static readonly Assembly ApiAssembly = Assembly.Load("MediaLib.Api");
     private static readonly Assembly WebAssembly = Assembly.Load("MediaLib.Web");
     private static readonly Assembly WebClientAssembly = Assembly.Load("MediaLib.Web.Client");
 
     [Fact]
-    public void DomainNeDoitPasDependreDeEFouAspNetCore()
+    public void DomainNeDoitPasDependreDeEFOuAspNetCore()
     {
-        var result = Types.InAssembly(DomainAssembly)
-            .ShouldNot()
-            .HaveDependencyOn("Microsoft.EntityFrameworkCore")
-            .GetResult();
+        var dependances = DomainAssembly.GetReferencedAssemblies().Select(a => a.Name!).ToArray();
 
-        Assert.True(result.IsSuccessful);
+        Assert.DoesNotContain("Microsoft.EntityFrameworkCore", dependances);
+        Assert.DoesNotContain(dependances, nom => nom.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ApplicationNeDoitPasDependreDeEFCore()
+    {
+        var dependances = ApplicationAssembly.GetReferencedAssemblies().Select(a => a.Name!).ToArray();
+
+        Assert.DoesNotContain("Microsoft.EntityFrameworkCore", dependances);
     }
 
     [Fact]
     public void SharedNeDoitPasAvoirDeDependancesInternes()
     {
-        var resultDomain = Types.InAssembly(SharedAssembly)
+        var resultatDomaine = Types.InAssembly(SharedAssembly)
             .ShouldNot()
             .HaveDependencyOn("MediaLib.Domain")
             .GetResult();
 
-        var resultApplication = Types.InAssembly(SharedAssembly)
+        var resultatApplication = Types.InAssembly(SharedAssembly)
             .ShouldNot()
             .HaveDependencyOn("MediaLib.Application")
             .GetResult();
 
-        Assert.True(resultDomain.IsSuccessful);
-        Assert.True(resultApplication.IsSuccessful);
+        Assert.True(resultatDomaine.IsSuccessful, string.Join(Environment.NewLine, resultatDomaine.FailingTypeNames ?? []));
+        Assert.True(resultatApplication.IsSuccessful, string.Join(Environment.NewLine, resultatApplication.FailingTypeNames ?? []));
     }
 
     [Fact]
-    public void WebNeDoitPasReferencerApiInfrastructureDomain()
+    public void SharedNeDoitPasExposerLesEntitesDuDomaineDansSesApiPubliques()
     {
-        var result = Types.InAssembly(WebAssembly)
-            .ShouldNot()
-            .HaveDependencyOn("MediaLib.Api")
-            .GetResult();
+        var typesDomaine = DomainAssembly.GetTypes().Select(t => t.FullName!).ToHashSet(StringComparer.Ordinal);
 
-        Assert.True(result.IsSuccessful);
+        var signaturesPubliques = SharedAssembly.GetExportedTypes()
+            .SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .SelectMany(membre => membre switch
+            {
+                MethodInfo methode => methode.GetParameters().Select(p => p.ParameterType)
+                    .Append(methode.ReturnType),
+                PropertyInfo propriete => [propriete.PropertyType],
+                FieldInfo champ => [champ.FieldType],
+                ConstructorInfo constructeur => constructeur.GetParameters().Select(p => p.ParameterType),
+                _ => [],
+            });
+
+        var typesInterdits = signaturesPubliques
+            .SelectMany(type => type.IsGenericType ? type.GetGenericArguments() : [type])
+            .Where(type => type.Namespace?.StartsWith("MediaLib.Domain", StringComparison.Ordinal) == true)
+            .Select(type => type.FullName!)
+            .Where(typesDomaine.Contains)
+            .Distinct()
+            .ToArray();
+
+        Assert.Empty(typesInterdits);
+    }
+
+    [Theory]
+    [InlineData("MediaLib.Api")]
+    [InlineData("MediaLib.Infrastructure")]
+    [InlineData("MediaLib.Domain")]
+    public void WebNeDoitPasReferencerLesCouchesInterdites(string nomAssemblage)
+    {
+        var dependances = WebAssembly.GetReferencedAssemblies().Select(a => a.Name!).ToArray();
+
+        Assert.DoesNotContain(nomAssemblage, dependances);
+    }
+
+    [Theory]
+    [InlineData("MediaLib.Api")]
+    [InlineData("MediaLib.Infrastructure")]
+    [InlineData("MediaLib.Domain")]
+    public void WebClientNeDoitPasReferencerLesCouchesInterdites(string nomAssemblage)
+    {
+        var dependances = WebClientAssembly.GetReferencedAssemblies().Select(a => a.Name!).ToArray();
+
+        Assert.DoesNotContain(nomAssemblage, dependances);
     }
 
     [Fact]
-    public void WebClientNeDoitPasReferencerApiInfrastructureDomain()
+    public void LesFeaturesApiNeDoitPasReferencerDbContext()
     {
-        var result = Types.InAssembly(WebClientAssembly)
-            .ShouldNot()
-            .HaveDependencyOn("MediaLib.Api")
-            .GetResult();
-
-        Assert.True(result.IsSuccessful);
-    }
-
-    [Fact]
-    public void ApiFeaturesNeDoitPasReferencerDbContext()
-    {
-        var result = Types.InAssembly(ApiAssembly)
+        var resultat = Types.InAssembly(ApiAssembly)
+            .That()
+            .ResideInNamespace("MediaLib.Api.Features")
             .ShouldNot()
             .HaveDependencyOn("Microsoft.EntityFrameworkCore")
             .GetResult();
 
-        Assert.True(result.IsSuccessful);
-    }
-
-    [Fact]
-    public void SolutionBuildAvecSucces()
-    {
-        Assert.True(true);
+        Assert.True(resultat.IsSuccessful, string.Join(Environment.NewLine, resultat.FailingTypeNames ?? []));
     }
 }
