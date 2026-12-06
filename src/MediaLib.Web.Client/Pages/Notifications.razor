@@ -1,0 +1,175 @@
+@page "/notifications"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.PeutEmprunter)]
+@inject INotificationsApi NotificationsApi
+
+<PageTitle>Notifications — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Votre espace</p>
+        <h1>Notifications</h1>
+        <p>Réservations disponibles, rappels de retour, amendes et modération d'avis.</p>
+    </div>
+    <button class="btn btn-outline" type="button"
+            @onclick="MarquerToutesLuesAsync"
+            disabled="@_toutLireEnCours">
+        Tout marquer comme lu
+    </button>
+</section>
+
+@if (_erreur is not null)
+{
+    <section class="state-panel state-panel--error" role="alert">
+        <h2>Notifications indisponibles</h2>
+        <p>@_erreur</p>
+        <button class="btn btn-primary" type="button" @onclick="ChargerAsync">Réessayer</button>
+    </section>
+}
+else if (_loading)
+{
+    <div class="page-loading" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Chargement des notifications…</span>
+    </div>
+    <Skeleton Count="3" />
+}
+else if (_notifications.Count == 0)
+{
+    <section class="state-panel">
+        <h2>Aucune notification</h2>
+        <p>Vous serez averti ici dès qu'un événement vous concernera.</p>
+    </section>
+}
+else
+{
+    <ul class="notification-list" role="list">
+        @foreach (var notification in _notifications)
+        {
+            <li class="notification @(notification.DateLecture is null ? "notification--unread" : string.Empty)">
+                <div>
+                    <p class="notification__title">
+                        @if (notification.DateLecture is null)
+                        {
+                            <span class="notification__dot" aria-hidden="true"></span>
+                        }
+                        <strong>@notification.Titre</strong>
+                        <span class="notification__type">@LibelleType(notification.Type)</span>
+                    </p>
+                    <p>@notification.Message</p>
+                    <time datetime="@notification.DateCreation.ToString("O")">
+                        @notification.DateCreation.ToLocalTime().ToString("d MMMM yyyy à HH:mm", Culture)
+                    </time>
+                </div>
+                <div class="notification__actions">
+                    @if (!string.IsNullOrWhiteSpace(notification.Lien))
+                    {
+                        <a class="btn btn-sm btn-outline" href="@notification.Lien">Ouvrir</a>
+                    }
+                    @if (notification.DateLecture is null)
+                    {
+                        <button class="btn btn-sm btn-outline"
+                                type="button"
+                                disabled="@(_lectureEnCoursId == notification.Id)"
+                                @onclick="() => MarquerLueAsync(notification)">
+                            Marquer comme lue
+                        </button>
+                    }
+                </div>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private readonly List<NotificationDto> _notifications = [];
+    private int? _lectureEnCoursId;
+    private bool _toutLireEnCours;
+    private bool _loading = true;
+    private string? _erreur;
+
+    private static readonly System.Globalization.CultureInfo Culture =
+        System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    protected override async Task OnInitializedAsync() => await ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        _loading = true;
+        _erreur = null;
+
+        try
+        {
+            var notifications = await NotificationsApi.MesNotificationsAsync();
+            _notifications.Clear();
+            _notifications.AddRange(notifications);
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service des notifications est momentanément inaccessible.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task MarquerLueAsync(NotificationDto notification)
+    {
+        _lectureEnCoursId = notification.Id;
+        try
+        {
+            await NotificationsApi.MarquerLueAsync(notification.Id);
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service des notifications est momentanément inaccessible.";
+        }
+        finally
+        {
+            _lectureEnCoursId = null;
+        }
+    }
+
+    private async Task MarquerToutesLuesAsync()
+    {
+        _toutLireEnCours = true;
+        try
+        {
+            await NotificationsApi.MarquerToutesLuesAsync();
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service des notifications est momentanément inaccessible.";
+        }
+        finally
+        {
+            _toutLireEnCours = false;
+        }
+    }
+
+    private static string LibelleType(string type) => type switch
+    {
+        "ReservationDisponible" => "Réservation",
+        "ReservationExpiree" => "Réservation",
+        "EmpruntARendre" => "Emprunt",
+        "EmpruntEnRetard" => "Retard",
+        "Amende" => "Amende",
+        "AvisModere" => "Avis",
+        _ => "Info",
+    };
+}

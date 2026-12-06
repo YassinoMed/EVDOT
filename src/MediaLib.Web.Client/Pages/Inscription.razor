@@ -1,0 +1,109 @@
+@page "/inscription"
+@rendermode InteractiveAuto
+@inject IBffBrowserClient BffBrowserClient
+@inject NavigationManager Navigation
+
+<PageTitle>Inscription — MediaLib</PageTitle>
+
+<section class="auth-page">
+    <div class="auth-card auth-card--wide">
+        <p class="eyebrow">Votre espace</p>
+        <h1>Créer un compte</h1>
+        <p class="auth-card__intro">Inscrivez-vous pour emprunter des ouvrages et suivre vos retours.</p>
+
+        @if (_messageErreur is not null)
+        {
+            <div class="alert alert--error" role="alert">@_messageErreur</div>
+        }
+
+        <EditForm EditContext="_editContext" OnValidSubmit="InscriptionAsync" FormName="inscription">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="form-grid">
+                <div class="field">
+                    <label for="inscription-prenom">Prénom</label>
+                    <InputText id="inscription-prenom"
+                               autocomplete="given-name"
+                               @bind-Value="_model.Prenom" />
+                </div>
+                <div class="field">
+                    <label for="inscription-nom">Nom</label>
+                    <InputText id="inscription-nom"
+                               autocomplete="family-name"
+                               @bind-Value="_model.Nom" />
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="inscription-email">Adresse e-mail</label>
+                <InputText id="inscription-email"
+                           type="email"
+                           autocomplete="username"
+                           @bind-Value="_model.Email" />
+            </div>
+
+            <div class="field">
+                <label for="inscription-motdepasse">Mot de passe</label>
+                <InputText id="inscription-motdepasse"
+                           type="password"
+                           autocomplete="new-password"
+                           aria-describedby="inscription-motdepasse-help"
+                           @bind-Value="_model.MotDePasse" />
+                <small id="inscription-motdepasse-help">Au moins 8 caractères, dont une majuscule et un chiffre.</small>
+            </div>
+
+            <button class="btn btn-primary btn-lg btn--block" type="submit" disabled="@_chargement">
+                @(_chargement ? "Création…" : "Créer mon compte")
+            </button>
+        </EditForm>
+
+        <p class="auth-card__footer">
+            Vous avez déjà un compte ? <a href="/connexion">Se connecter</a>
+        </p>
+    </div>
+</section>
+
+@code {
+    private readonly InscriptionFormModel _model = new();
+    private readonly EditContext _editContext;
+    private bool _chargement;
+    private string? _messageErreur;
+
+    public Inscription()
+    {
+        _editContext = new EditContext(_model);
+    }
+
+    private async Task InscriptionAsync()
+    {
+        _chargement = true;
+        _messageErreur = null;
+
+        try
+        {
+            await BffBrowserClient.InscriptionAsync(_model.ToRequest());
+            Navigation.NavigateTo("/connexion?inscription=1");
+        }
+        catch (ApiException exception)
+        {
+            if (exception.StatusCode == System.Net.HttpStatusCode.Conflict)
+            {
+                _messageErreur = "Un compte existe déjà avec cette adresse e-mail.";
+            }
+            else
+            {
+                ApiValidation.Apply(_editContext, exception);
+                _messageErreur = exception.Detail ?? exception.Title;
+            }
+        }
+        catch (JSException)
+        {
+            _messageErreur = "Impossible de contacter le service d'inscription. Rechargez la page puis réessayez.";
+        }
+        finally
+        {
+            _chargement = false;
+        }
+    }
+}

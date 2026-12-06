@@ -1,0 +1,186 @@
+@page "/emprunts/mes-emprunts"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.PeutEmprunter)]
+@inject IEmpruntsApi EmpruntsApi
+
+<PageTitle>Mes emprunts — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Votre espace</p>
+        <h1>Mes emprunts</h1>
+        <p>Consultez les ouvrages empruntés et leurs dates de retour.</p>
+    </div>
+    <button class="btn btn-outline" type="button" @onclick="ChargerAsync" disabled="@_loading">
+        Actualiser
+    </button>
+</section>
+
+@if (_messageSucces is not null)
+{
+    <div class="alert alert--success" role="status" aria-live="polite">@_messageSucces</div>
+}
+
+@if (_loading)
+{
+    <div class="page-loading" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Chargement de vos emprunts…</span>
+    </div>
+    <Skeleton Count="3" />
+}
+else if (_erreur is not null)
+{
+    <section class="state-panel state-panel--error" role="alert">
+        <h2>Vos emprunts n'ont pas pu être chargés</h2>
+        <p>@_erreur</p>
+        <button class="btn btn-primary" type="button" @onclick="ChargerAsync">Réessayer</button>
+    </section>
+}
+else if (_emprunts.Count == 0)
+{
+    <section class="state-panel">
+        <h2>Aucun emprunt en cours</h2>
+        <p>Parcourez le catalogue pour choisir votre prochaine lecture.</p>
+        <a class="btn btn-primary" href="/catalogue">Voir le catalogue</a>
+    </section>
+}
+else
+{
+    <section class="loan-list" aria-label="Liste de mes emprunts">
+        @foreach (var emprunt in _emprunts)
+        {
+            <article class="loan-card @(emprunt.EnRetard ? "loan-card--late" : string.Empty)">
+                <div class="loan-card__icon" aria-hidden="true">
+                    <span>@(emprunt.DateEmprunt.Year)</span>
+                </div>
+                <div class="loan-card__body">
+                    <div class="loan-card__heading">
+                        <div>
+                            <h2><a href="@($"/livres/{emprunt.LivreId}")">@emprunt.LivreTitre</a></h2>
+                            <p>@emprunt.LivreAuteur</p>
+                        </div>
+                        @if (emprunt.DateRetourEffective is not null)
+                        {
+                            <span class="status-badge status-badge--returned">Rendu</span>
+                        }
+                        else if (emprunt.EnRetard)
+                        {
+                            <span class="status-badge status-badge--late">En retard</span>
+                        }
+                        else
+                        {
+                            <span class="status-badge status-badge--active">En cours</span>
+                        }
+                    </div>
+
+                    <dl class="loan-card__dates">
+                        <div>
+                            <dt>Emprunté le</dt>
+                            <dd>@emprunt.DateEmprunt.ToLocalTime().ToString("d MMMM yyyy", Culture)</dd>
+                        </div>
+                        <div>
+                            <dt>Retour prévu</dt>
+                            <dd>@emprunt.DateRetourPrevue.ToLocalTime().ToString("d MMMM yyyy", Culture)</dd>
+                        </div>
+                        @if (emprunt.DateRetourEffective is not null)
+                        {
+                            <div>
+                                <dt>Retour effectif</dt>
+                                <dd>@emprunt.DateRetourEffective.Value.ToLocalTime().ToString("d MMMM yyyy", Culture)</dd>
+                            </div>
+                        }
+                        else if (emprunt.NombreProlongations > 0)
+                        {
+                            <div>
+                                <dt>Prolongations</dt>
+                                <dd>@emprunt.NombreProlongations / 2</dd>
+                            </div>
+                        }
+                    </dl>
+
+                    @if (emprunt.DateRetourEffective is null && !emprunt.EnRetard && emprunt.NombreProlongations < 2)
+                    {
+                        <div class="loan-card__actions">
+                            <button class="btn btn-sm btn-outline"
+                                    type="button"
+                                    disabled="@(_prolongationEnCoursId == emprunt.Id)"
+                                    @onclick="() => ProlongerAsync(emprunt)">
+                                @(_prolongationEnCoursId == emprunt.Id ? "Prolongation…" : "Prolonger de 21 jours")
+                            </button>
+                        </div>
+                    }
+                </div>
+            </article>
+        }
+    </section>
+}
+
+@code {
+    private readonly List<EmpruntDto> _emprunts = [];
+    private int? _prolongationEnCoursId;
+    private bool _loading = true;
+    private string? _erreur;
+    private string? _messageSucces;
+
+    private static readonly System.Globalization.CultureInfo Culture =
+        System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+    }
+
+    private async Task ProlongerAsync(EmpruntDto emprunt)
+    {
+        _prolongationEnCoursId = emprunt.Id;
+        _messageSucces = null;
+        _erreur = null;
+
+        try
+        {
+            await EmpruntsApi.ProlongerAsync(emprunt.Id);
+            _messageSucces = $"Le retour de « {emprunt.LivreTitre} » est repoussé de 21 jours.";
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service des emprunts est momentanément inaccessible.";
+        }
+        finally
+        {
+            _prolongationEnCoursId = null;
+        }
+    }
+
+    private async Task ChargerAsync()
+    {
+        _loading = true;
+        _erreur = null;
+
+        try
+        {
+            var emprunts = await EmpruntsApi.MesEmpruntsAsync();
+            _emprunts.Clear();
+            _emprunts.AddRange(emprunts
+                .OrderByDescending(emprunt => emprunt.EnRetard)
+                .ThenBy(emprunt => emprunt.DateRetourPrevue));
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service des emprunts est momentanément inaccessible.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

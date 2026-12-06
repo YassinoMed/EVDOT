@@ -1,0 +1,243 @@
+@page "/gestion/auteurs"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.PeutGererCatalogue)]
+@inject IAuteursApi AuteursApi
+
+<PageTitle>Gestion des auteurs — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Administration</p>
+        <h1>Gestion des auteurs</h1>
+        <p>Maintenez la liste des auteurs et leurs notices biographiques.</p>
+    </div>
+    <button class="btn btn-primary" type="button" @onclick="PreparerCreation">Nouvel auteur</button>
+</section>
+
+@if (_messageSucces is not null)
+{
+    <div class="alert alert--success" role="status">@_messageSucces</div>
+}
+@if (_messageErreur is not null)
+{
+    <div class="alert alert--error" role="alert">@_messageErreur</div>
+}
+
+<div class="management-layout management-layout--narrow">
+    <section class="management-form" aria-labelledby="auteur-form-title">
+        <h2 id="auteur-form-title">@(_editionId is null ? "Ajouter un auteur" : "Modifier l'auteur")</h2>
+
+        <EditForm EditContext="_editContext" OnValidSubmit="EnregistrerAsync" FormName="gestion-auteur">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="field">
+                <label for="auteur-prenom">Prénom</label>
+                <InputText id="auteur-prenom" @bind-Value="_model.Prenom" />
+            </div>
+            <div class="field">
+                <label for="auteur-nom">Nom</label>
+                <InputText id="auteur-nom" @bind-Value="_model.Nom" />
+            </div>
+            <div class="field">
+                <label for="auteur-biographie">Biographie</label>
+                <InputTextArea id="auteur-biographie" rows="6" @bind-Value="_model.Biographie" />
+            </div>
+
+            <div class="form-actions">
+                <button class="btn btn-primary" type="submit" disabled="@_enregistrement">
+                    @(_enregistrement ? "Enregistrement…" : "Enregistrer")
+                </button>
+                @if (_editionId is not null)
+                {
+                    <button class="btn btn-outline" type="button" @onclick="PreparerCreation">Annuler</button>
+                }
+            </div>
+        </EditForm>
+    </section>
+
+    <section class="management-list" aria-labelledby="auteur-list-title">
+        <h2 id="auteur-list-title">Auteurs</h2>
+
+        @if (_loading)
+        {
+            <div class="page-loading" role="status">Chargement des auteurs…</div>
+            <Skeleton Count="4" />
+        }
+        else if (_auteurs.Count == 0)
+        {
+            <div class="state-panel">
+                <h3>Aucun auteur</h3>
+                <p>Ajoutez le premier auteur à référencer.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table">
+                    <caption class="visually-hidden">Liste des auteurs</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Nom complet</th>
+                            <th scope="col">Biographie</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var auteur in _auteurs)
+                        {
+                            <tr>
+                                <td><strong>@auteur.NomComplet</strong></td>
+                                <td class="table-description">@(string.IsNullOrWhiteSpace(auteur.Biographie) ? "—" : auteur.Biographie)</td>
+                                <td class="table-actions">
+                                    <button class="btn btn-sm btn-outline" type="button" @onclick="() => PreparerModification(auteur)">Modifier</button>
+                                    <button class="btn btn-sm btn-danger" type="button" @onclick="() => DemanderSuppression(auteur)">Supprimer</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>
+
+<ConfirmationModal IsOpen="_suppressionOuverte"
+                   Title="Supprimer cet auteur ?"
+                   Message="@($"La fiche « {_auteurASupprimer?.NomComplet} » sera supprimée. Cette action est irréversible.")"
+                   ConfirmLabel="Supprimer"
+                   Busy="_suppressionEnCours"
+                   OnConfirm="SupprimerAsync"
+                   OnCancel="AnnulerSuppression" />
+
+@code {
+    private readonly List<AuteurDto> _auteurs = [];
+    private AuteurFormModel _model = new();
+    private EditContext _editContext = new(new AuteurFormModel());
+    private AuteurDto? _auteurASupprimer;
+    private int? _editionId;
+    private bool _loading = true;
+    private bool _enregistrement;
+    private bool _suppressionOuverte;
+    private bool _suppressionEnCours;
+    private string? _messageSucces;
+    private string? _messageErreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _editContext = new EditContext(_model);
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _loading = true;
+        try
+        {
+            var auteurs = await AuteursApi.ListerAsync();
+            _auteurs.Clear();
+            _auteurs.AddRange(auteurs.OrderBy(auteur => auteur.NomComplet));
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Les auteurs sont momentanément inaccessibles.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void PreparerCreation()
+    {
+        _editionId = null;
+        _model = new AuteurFormModel();
+        _editContext = new EditContext(_model);
+        _messageErreur = null;
+        _messageSucces = null;
+    }
+
+    private void PreparerModification(AuteurDto auteur)
+    {
+        _editionId = auteur.Id;
+        _model = AuteurFormModel.FromDto(auteur);
+        _editContext = new EditContext(_model);
+        _messageErreur = null;
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        _enregistrement = true;
+        _messageErreur = null;
+        try
+        {
+            if (_editionId is null)
+            {
+                await AuteursApi.CreerAsync(_model.ToRequest());
+            }
+            else
+            {
+                await AuteursApi.ModifierAsync(_editionId.Value, _model.ToRequest());
+            }
+
+            PreparerCreation();
+            _messageSucces = "L'auteur a été enregistré.";
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            ApiValidation.Apply(_editContext, exception);
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Les auteurs sont momentanément inaccessibles.";
+        }
+        finally
+        {
+            _enregistrement = false;
+        }
+    }
+
+    private void DemanderSuppression(AuteurDto auteur)
+    {
+        _auteurASupprimer = auteur;
+        _suppressionOuverte = true;
+    }
+
+    private void AnnulerSuppression()
+    {
+        _suppressionOuverte = false;
+        _auteurASupprimer = null;
+    }
+
+    private async Task SupprimerAsync()
+    {
+        if (_auteurASupprimer is null)
+        {
+            return;
+        }
+
+        _suppressionEnCours = true;
+        try
+        {
+            await AuteursApi.SupprimerAsync(_auteurASupprimer.Id);
+            AnnulerSuppression();
+            _messageSucces = "L'auteur a été supprimé.";
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+            AnnulerSuppression();
+        }
+        finally
+        {
+            _suppressionEnCours = false;
+        }
+    }
+}

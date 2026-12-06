@@ -1,0 +1,112 @@
+@page "/gestion/import"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.PeutGererCatalogue)]
+@inject ILivresApi LivresApi
+
+<PageTitle>Import CSV du catalogue — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Gestion</p>
+        <h1>Import CSV du catalogue</h1>
+        <p>Créez ou mettez à jour les livres depuis un fichier CSV « ; » (1000 lignes max).</p>
+    </div>
+</section>
+
+<section class="management-form" aria-labelledby="import-title">
+    <div class="section-heading section-heading--compact">
+        <h2 id="import-title">Fichier</h2>
+    </div>
+    <p>
+        Colonnes attendues (en-tête obligatoire) :
+        <code>Titre;Isbn;Resume;AnneePublication;NombreExemplaires;AuteurNom;AuteurPrenom;Categorie</code>
+    </p>
+    <p><a href="/api/livres/export.csv">Télécharger un exemple (le catalogue actuel)</a></p>
+
+    <div class="field">
+        <label for="import-fichier">Fichier CSV</label>
+        <InputFile id="import-fichier" accept=".csv,text/csv" OnChange="TeleverserAsync" disabled="@_importEnCours" />
+    </div>
+
+    @if (_importEnCours)
+    {
+        <div class="page-loading" role="status" aria-live="polite">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>Import en cours…</span>
+        </div>
+    }
+    @if (_messageErreur is not null)
+    {
+        <div class="alert alert--error" role="alert">@_messageErreur</div>
+    }
+
+    @if (_resultat is not null)
+    {
+        <div class="alert alert--success" role="status" aria-live="polite">
+            Import terminé : @_resultat.Crees créé(s), @_resultat.MisAJour mis à jour, @_resultat.Ignores ignoré(s),
+            @_resultat.Erreurs.Count erreur(s).
+        </div>
+        @if (_resultat.Erreurs.Count > 0)
+        {
+            <div class="table-wrap">
+                <table class="data-table">
+                    <caption class="visually-hidden">Erreurs d'import par ligne</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Ligne</th>
+                            <th scope="col">Message</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var erreur in _resultat.Erreurs.Take(50))
+                        {
+                            <tr>
+                                <td>@erreur.Ligne</td>
+                                <td>@erreur.Message</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</section>
+
+@code {
+    private ImportResultatDto? _resultat;
+    private bool _importEnCours;
+    private string? _messageErreur;
+
+    private async Task TeleverserAsync(InputFileChangeEventArgs args)
+    {
+        _importEnCours = true;
+        _resultat = null;
+        _messageErreur = null;
+
+        try
+        {
+            // 2 Mo suffisent largement pour 1000 lignes CSV.
+            const long tailleMax = 2 * 1024 * 1024;
+            if (args.File.Size > tailleMax)
+            {
+                _messageErreur = "Fichier trop volumineux (2 Mo maximum).";
+                return;
+            }
+
+            var resultat = await LivresApi.ImporterCatalogueAsync(args.File);
+            _resultat = resultat;
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service d'import est momentanément inaccessible.";
+        }
+        finally
+        {
+            _importEnCours = false;
+        }
+    }
+}

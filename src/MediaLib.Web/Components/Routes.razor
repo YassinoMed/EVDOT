@@ -1,0 +1,32 @@
+@using MediaLib.Web.Client.Pages
+@inject NavigationManager Navigation
+
+<Router AppAssembly="typeof(Program).Assembly"
+        AdditionalAssemblies="new[] { typeof(MediaLib.Web.Client.App).Assembly }"
+        NotFoundPage="typeof(NotFound)">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MediaLib.Web.Client.MainLayout)">
+            <NotAuthorized Context="authorizationState">
+                @if (authorizationState.User.Identity?.IsAuthenticated == true)
+                {
+                    <section class="state-panel state-panel--error" role="alert">
+                        <h1>Accès refusé</h1>
+                        <p>Votre rôle ne permet pas d'accéder à cette page.</p>
+                        <a class="btn btn-primary" href="/">Retour à l'accueil</a>
+                    </section>
+                }
+                else
+                {
+                    <RedirectToLogin ReturnUrl="@($"/{Navigation.ToBaseRelativePath(Navigation.Uri)}")" />
+                }
+            </NotAuthorized>
+            <Authorizing>
+                <div class="page-loading" role="status" aria-live="polite">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Vérification de la session…</span>
+                </div>
+            </Authorizing>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+</Router>

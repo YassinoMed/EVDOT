@@ -1,0 +1,365 @@
+@page "/admin/utilisateurs"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.EstAdmin)]
+@inject IAdminApi AdminApi
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Administration des utilisateurs — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Administration</p>
+        <h1>Utilisateurs</h1>
+        <p>Gérez les rôles et l'activation des comptes de la médiathèque.</p>
+    </div>
+    <button class="btn btn-outline" type="button" @onclick="ChargerAsync" disabled="@_loading">
+        Actualiser
+    </button>
+</section>
+
+@if (_messageSucces is not null)
+{
+    <div class="alert alert--success" role="status" aria-live="polite">@_messageSucces</div>
+}
+@if (_messageErreur is not null)
+{
+    <div class="alert alert--error" role="alert">@_messageErreur</div>
+}
+
+<div class="admin-layout">
+    <section class="management-list" aria-labelledby="utilisateurs-title">
+        <div class="section-heading section-heading--compact">
+            <h2 id="utilisateurs-title">Comptes</h2>
+        </div>
+
+        @if (_loading)
+        {
+            <div class="page-loading" role="status" aria-live="polite">
+                <span class="spinner" aria-hidden="true"></span>
+                <span>Chargement des utilisateurs…</span>
+            </div>
+            <Skeleton Count="4" />
+        }
+        else if (_utilisateurs.Count == 0)
+        {
+            <div class="state-panel">
+                <h3>Aucun utilisateur</h3>
+                <p>Aucun compte n'est disponible.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table data-table--users">
+                    <caption class="visually-hidden">Liste des utilisateurs de MediaLib</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Utilisateur</th>
+                            <th scope="col">Rôle</th>
+                            <th scope="col">Statut</th>
+                            <th scope="col">Inscription</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var utilisateur in _utilisateurs)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@GetNom(utilisateur)</strong>
+                                    <small>@utilisateur.Email</small>
+                                    @if (utilisateur.Id == _utilisateurIdCourant)
+                                    {
+                                        <span class="current-user-badge">Votre compte</span>
+                                    }
+                                </td>
+                                <td>@GetRoles(utilisateur)</td>
+                                <td>
+                                    @if (utilisateur.Actif)
+                                    {
+                                        <span class="status-badge status-badge--active">Actif</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="status-badge status-badge--late">Désactivé</span>
+                                    }
+                                </td>
+                                <td>@utilisateur.DateInscription.ToLocalTime().ToString("d MMM yyyy", Culture)</td>
+                                <td class="table-actions">
+                                    @if (utilisateur.Id == _utilisateurIdCourant)
+                                    {
+                                        <span class="muted-text">Actions indisponibles</span>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-outline"
+                                                type="button"
+                                                @onclick="() => PreparerChangementRole(utilisateur)">
+                                            Changer le rôle
+                                        </button>
+                                        @if (utilisateur.Actif)
+                                        {
+                                            <button class="btn btn-sm btn-danger"
+                                                    type="button"
+                                                    disabled="@(_actionEnCoursId == utilisateur.Id)"
+                                                    @onclick="() => DemanderDesactivation(utilisateur)">
+                                                Désactiver
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button class="btn btn-sm btn-outline"
+                                                    type="button"
+                                                    disabled="@(_actionEnCoursId == utilisateur.Id)"
+                                                    @onclick="() => ReactiverAsync(utilisateur)">
+                                                Réactiver
+                                            </button>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <aside class="management-form" aria-labelledby="role-form-title">
+        <div class="section-heading section-heading--compact">
+            <h2 id="role-form-title">Changer un rôle</h2>
+        </div>
+
+        @if (_utilisateurSelectionne is null)
+        {
+            <div class="state-panel state-panel--compact">
+                <h3>Aucun utilisateur sélectionné</h3>
+                <p>Choisissez un compte dans la liste pour modifier son rôle.</p>
+            </div>
+        }
+        else
+        {
+            <p class="selected-user">
+                Compte sélectionné : <strong>@GetNom(_utilisateurSelectionne)</strong>
+            </p>
+
+            <EditForm EditContext="_roleEditContext" OnValidSubmit="ChangerRoleAsync" FormName="admin-changer-role">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="field">
+                    <label for="admin-role">Nouveau rôle</label>
+                    <InputSelect id="admin-role" @bind-Value="_roleModel.Role">
+                        @foreach (var role in Roles.Tous)
+                        {
+                            <option value="@role">@role</option>
+                        }
+                    </InputSelect>
+                    <small>Le rôle appliqué remplace immédiatement le rôle précédent.</small>
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-primary" type="submit" disabled="@(_actionEnCoursId == _utilisateurSelectionne.Id)">
+                        @(_actionEnCoursId == _utilisateurSelectionne.Id ? "Enregistrement…" : "Appliquer le rôle")
+                    </button>
+                    <button class="btn btn-outline" type="button" @onclick="AnnulerChangementRole">Annuler</button>
+                </div>
+            </EditForm>
+        }
+    </aside>
+</div>
+
+<ConfirmationModal IsOpen="_desactivationOuverte"
+                   Title="Désactiver ce compte ?"
+                   Message="@($"Le compte « {_utilisateurADesactiver?.Email} » ne pourra plus se connecter. Cette action est réversible par un administrateur.")"
+                   ConfirmLabel="Désactiver"
+                   BusyLabel="Désactivation…"
+                   Busy="_actionEnCours"
+                   OnConfirm="ConfirmerDesactivationAsync"
+                   OnCancel="AnnulerDesactivation" />
+
+@code {
+    private readonly List<UtilisateurAdminDto> _utilisateurs = [];
+    private UtilisateurAdminDto? _utilisateurSelectionne;
+    private UtilisateurAdminDto? _utilisateurADesactiver;
+    private RoleFormModel _roleModel = new();
+    private EditContext _roleEditContext = new(new RoleFormModel());
+    private string? _utilisateurIdCourant;
+    private string? _actionEnCoursId;
+    private bool _loading = true;
+    private bool _desactivationOuverte;
+    private bool _actionEnCours;
+    private string? _messageSucces;
+    private string? _messageErreur;
+
+    private static readonly System.Globalization.CultureInfo Culture =
+        System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        _utilisateurIdCourant = authenticationState.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        _roleEditContext = new EditContext(_roleModel);
+
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _loading = true;
+        _messageErreur = null;
+
+        try
+        {
+            var utilisateurs = await AdminApi.ListerUtilisateursAsync();
+            _utilisateurs.Clear();
+            _utilisateurs.AddRange(utilisateurs
+                .OrderBy(utilisateur => utilisateur.NomComplet, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(utilisateur => utilisateur.Email, StringComparer.CurrentCultureIgnoreCase));
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Les utilisateurs sont momentanément inaccessibles.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void PreparerChangementRole(UtilisateurAdminDto utilisateur)
+    {
+        _utilisateurSelectionne = utilisateur;
+        _roleModel = new RoleFormModel
+        {
+            Role = utilisateur.Roles.FirstOrDefault() ?? Roles.Membre,
+        };
+        _roleEditContext = new EditContext(_roleModel);
+        _messageErreur = null;
+        _messageSucces = null;
+    }
+
+    private void AnnulerChangementRole()
+    {
+        _utilisateurSelectionne = null;
+        _roleModel = new RoleFormModel();
+        _roleEditContext = new EditContext(_roleModel);
+    }
+
+    private async Task ChangerRoleAsync()
+    {
+        if (_utilisateurSelectionne is null)
+        {
+            return;
+        }
+
+        _actionEnCoursId = _utilisateurSelectionne.Id;
+        _messageErreur = null;
+        _messageSucces = null;
+
+        try
+        {
+            await AdminApi.ChangerRoleAsync(_utilisateurSelectionne.Id, _roleModel.Role);
+            _messageSucces = $"Le rôle de {GetNom(_utilisateurSelectionne)} est désormais « {_roleModel.Role} ».";
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            ApiValidation.Apply(_roleEditContext, exception);
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service d'administration est momentanément inaccessible.";
+        }
+        finally
+        {
+            _actionEnCoursId = null;
+        }
+    }
+
+    private void DemanderDesactivation(UtilisateurAdminDto utilisateur)
+    {
+        _utilisateurADesactiver = utilisateur;
+        _desactivationOuverte = true;
+        _messageErreur = null;
+    }
+
+    private void AnnulerDesactivation()
+    {
+        _desactivationOuverte = false;
+        _utilisateurADesactiver = null;
+    }
+
+    private async Task ConfirmerDesactivationAsync()
+    {
+        if (_utilisateurADesactiver is null)
+        {
+            return;
+        }
+
+        _actionEnCours = true;
+        _messageErreur = null;
+
+        try
+        {
+            await AdminApi.DesactiverAsync(_utilisateurADesactiver.Id);
+            _messageSucces = $"Le compte {GetNom(_utilisateurADesactiver)} a été désactivé.";
+            AnnulerDesactivation();
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+            AnnulerDesactivation();
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service d'administration est momentanément inaccessible.";
+        }
+        finally
+        {
+            _actionEnCours = false;
+        }
+    }
+
+    private async Task ReactiverAsync(UtilisateurAdminDto utilisateur)
+    {
+        _actionEnCoursId = utilisateur.Id;
+        _messageErreur = null;
+        _messageSucces = null;
+
+        try
+        {
+            await AdminApi.ReactiverAsync(utilisateur.Id);
+            _messageSucces = $"Le compte {GetNom(utilisateur)} a été réactivé.";
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service d'administration est momentanément inaccessible.";
+        }
+        finally
+        {
+            _actionEnCoursId = null;
+        }
+    }
+
+    private static string GetNom(UtilisateurAdminDto utilisateur) =>
+        string.IsNullOrWhiteSpace(utilisateur.NomComplet)
+            ? utilisateur.Email
+            : utilisateur.NomComplet;
+
+    private static string GetRoles(UtilisateurAdminDto utilisateur) =>
+        utilisateur.Roles.Count == 0
+            ? Roles.Membre
+            : string.Join(", ", utilisateur.Roles);
+}

@@ -1,0 +1,78 @@
+@rendermode InteractiveAuto
+@inject IBffBrowserClient BffBrowserClient
+@inject NavigationManager Navigation
+
+<div class="user-menu">
+    <AuthorizeView>
+        <Authorized Context="authorizationState">
+            <div class="user-menu__identity">
+                <span class="user-menu__avatar" aria-hidden="true">@GetInitial(authorizationState.User)</span>
+                <span class="user-menu__details">
+                    <strong>@GetDisplayName(authorizationState.User)</strong>
+                    <small>@GetEmail(authorizationState.User)</small>
+                </span>
+            </div>
+            <button class="btn btn-outline btn-sm"
+                    type="button"
+                    disabled="@_deconnexionEnCours"
+                    @onclick="DeconnexionAsync">
+                @(_deconnexionEnCours ? "Déconnexion…" : "Se déconnecter")
+            </button>
+        </Authorized>
+        <NotAuthorized>
+            <a class="btn btn-outline btn-sm" href="/connexion">Connexion</a>
+            <a class="btn btn-primary btn-sm" href="/inscription">Créer un compte</a>
+        </NotAuthorized>
+    </AuthorizeView>
+
+    @if (_messageErreur is not null)
+    {
+        <span class="user-menu__error" role="alert">@_messageErreur</span>
+    }
+</div>
+
+@code {
+    private bool _deconnexionEnCours;
+    private string? _messageErreur;
+
+    private async Task DeconnexionAsync()
+    {
+        _deconnexionEnCours = true;
+        _messageErreur = null;
+
+        try
+        {
+            await BffBrowserClient.DeconnexionAsync();
+            Navigation.NavigateTo("/", forceLoad: true);
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (JSException)
+        {
+            _messageErreur = "La déconnexion a échoué. Réessayez dans un instant.";
+        }
+        finally
+        {
+            _deconnexionEnCours = false;
+        }
+    }
+
+    private static string GetDisplayName(System.Security.Claims.ClaimsPrincipal user)
+    {
+        var name = user.Identity?.Name;
+        return string.IsNullOrWhiteSpace(name) ? "Mon compte" : name;
+    }
+
+    private static string GetEmail(System.Security.Claims.ClaimsPrincipal user) =>
+        user.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? string.Empty;
+
+    private static string GetInitial(System.Security.Claims.ClaimsPrincipal user)
+    {
+        var source = GetDisplayName(user);
+        return string.IsNullOrWhiteSpace(source)
+            ? "?"
+            : source[..1].ToUpperInvariant();
+    }
+}

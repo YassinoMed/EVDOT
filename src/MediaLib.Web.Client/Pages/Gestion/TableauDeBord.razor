@@ -1,0 +1,134 @@
+@page "/gestion/tableau-de-bord"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.PeutGererCatalogue)]
+@inject IStatistiquesApi StatistiquesApi
+
+<PageTitle>Tableau de bord — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Gestion</p>
+        <h1>Tableau de bord</h1>
+        <p>Indicateurs clés de l'activité de la médiathèque.</p>
+    </div>
+    <button class="btn btn-outline" type="button" @onclick="ChargerAsync" disabled="@_loading">
+        Actualiser
+    </button>
+</section>
+
+@if (_erreur is not null)
+{
+    <section class="state-panel state-panel--error" role="alert">
+        <h2>Tableau de bord indisponible</h2>
+        <p>@_erreur</p>
+        <button class="btn btn-primary" type="button" @onclick="ChargerAsync">Réessayer</button>
+    </section>
+}
+else if (_loading || _kpi is null)
+{
+    <div class="page-loading" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Consolidation des indicateurs…</span>
+    </div>
+    <Skeleton Count="4" />
+}
+else
+{
+    <div class="stat-grid" role="list">
+        <div class="stat-card" role="listitem"><span class="stat-card__value">@_kpi.Livres</span><span class="stat-card__label">Titres</span></div>
+        <div class="stat-card" role="listitem"><span class="stat-card__value">@_kpi.Exemplaires</span><span class="stat-card__label">Exemplaires</span></div>
+        <div class="stat-card" role="listitem"><span class="stat-card__value">@_kpi.Disponibles</span><span class="stat-card__label">Disponibles</span></div>
+        <div class="stat-card" role="listitem"><span class="stat-card__value">@_kpi.EmpruntsEnCours</span><span class="stat-card__label">Emprunts en cours</span></div>
+        <div class="stat-card @( _kpi.EmpruntsEnRetard > 0 ? "stat-card--alert" : null)" role="listitem">
+            <span class="stat-card__value">@_kpi.EmpruntsEnRetard</span><span class="stat-card__label">En retard</span>
+        </div>
+        <div class="stat-card" role="listitem"><span class="stat-card__value">@_kpi.ReservationsEnAttente</span><span class="stat-card__label">Réservations</span></div>
+        <div class="stat-card" role="listitem"><span class="stat-card__value">@_kpi.AvisEnAttente</span><span class="stat-card__label">Avis à modérer</span></div>
+        <div class="stat-card" role="listitem"><span class="stat-card__value">@_kpi.Membres</span><span class="stat-card__label">Membres</span></div>
+        <div class="stat-card" role="listitem">
+            <span class="stat-card__value">@_kpi.AmendesImpayees.ToString("0.00", Culture) €</span>
+            <span class="stat-card__label">Amendes impayées</span>
+        </div>
+    </div>
+
+    <div class="admin-layout">
+        <section class="dashboard-section">
+            <h2>Top 5 des livres empruntés</h2>
+            @if (_kpi.TopLivres.Count == 0)
+            {
+                <p>Aucun emprunt enregistré.</p>
+            }
+            else
+            {
+                <ol class="top-list">
+                    @foreach (var livre in _kpi.TopLivres)
+                    {
+                        <li>
+                            <a href="@($"/livres/{livre.LivreId}")">@livre.Titre</a>
+                            <span>@livre.Emprunts emprunt(s)</span>
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+
+        <section class="dashboard-section">
+            <h2>Emprunts par mois</h2>
+            <div class="bar-chart" role="img" aria-label="Nombre d'emprunts par mois sur 12 mois">
+                @foreach (var point in _kpi.EmpruntsParMois)
+                {
+                    var hauteur = _maxMensuel == 0 ? 0 : (int)Math.Round(point.Emprunts * 100.0 / _maxMensuel);
+                    <div class="bar-chart__item">
+                        <div class="bar-chart__bar" style="height:@(Math.Max(4, hauteur))px" title="@point.Emprunts emprunt(s)"></div>
+                        <span class="bar-chart__label">@point.Mois[5..]</span>
+                        <span class="bar-chart__value">@point.Emprunts</span>
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+
+    <div class="dashboard-links">
+        <a class="btn btn-outline" href="/api/rapports/emprunts.pdf">Rapport emprunts (PDF)</a>
+        <a class="btn btn-outline" href="/api/rapports/amendes.pdf">Rapport amendes (PDF)</a>
+        <a class="btn btn-outline" href="/api/livres/export.csv">Catalogue (CSV)</a>
+    </div>
+}
+
+@code {
+    private TableauBordDto? _kpi;
+    private bool _loading = true;
+    private string? _erreur;
+
+    private static readonly System.Globalization.CultureInfo Culture =
+        System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    private double _maxMensuel => _kpi?.EmpruntsParMois.Count > 0
+        ? _kpi.EmpruntsParMois.Max(point => point.Emprunts)
+        : 0;
+
+    protected override async Task OnInitializedAsync() => await ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        _loading = true;
+        _erreur = null;
+
+        try
+        {
+            _kpi = await StatistiquesApi.TableauBordAsync();
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service des statistiques est momentanément inaccessible.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

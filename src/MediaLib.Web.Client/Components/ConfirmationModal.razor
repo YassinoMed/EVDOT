@@ -1,0 +1,101 @@
+@if (IsOpen)
+{
+    <div class="modal-backdrop">
+        <section class="modal"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="confirmation-title"
+                 aria-describedby="confirmation-message"
+                 aria-busy="@Busy.ToString().ToLowerInvariant()"
+                 @onkeydown="OnKeyDownAsync">
+            <h2 id="confirmation-title">@Title</h2>
+            <p id="confirmation-message">@Message</p>
+            <div class="modal__actions">
+                <button class="btn btn-outline"
+                        type="button"
+                        @ref="_cancelButton"
+                        @onclick="CancelAsync">
+                    Annuler
+                </button>
+                <button class="btn btn-danger"
+                        type="button"
+                        @ref="_confirmButton"
+                        disabled="@Busy"
+                        @onclick="ConfirmAsync">
+                    @(Busy ? BusyLabel : ConfirmLabel)
+                </button>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public string Title { get; set; } = "Confirmer l'action";
+
+    [Parameter]
+    public string Message { get; set; } = "Cette action est définitive.";
+
+    [Parameter]
+    public string ConfirmLabel { get; set; } = "Confirmer";
+
+    [Parameter]
+    public string BusyLabel { get; set; } = "Traitement…";
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public EventCallback OnConfirm { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    private ElementReference _cancelButton;
+    private ElementReference _confirmButton;
+    private bool _etaitOuvert;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (IsOpen && !_etaitOuvert)
+        {
+            await _cancelButton.FocusAsync();
+        }
+
+        _etaitOuvert = IsOpen;
+    }
+
+    private async Task ConfirmAsync()
+    {
+        await OnConfirm.InvokeAsync();
+    }
+
+    private async Task CancelAsync()
+    {
+        await OnCancel.InvokeAsync();
+    }
+
+    private async Task OnKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            await CancelAsync();
+            return;
+        }
+
+        if (args.Key == "Tab")
+        {
+            if (args.ShiftKey)
+            {
+                await _confirmButton.FocusAsync();
+            }
+            else
+            {
+                await _cancelButton.FocusAsync();
+            }
+        }
+    }
+}

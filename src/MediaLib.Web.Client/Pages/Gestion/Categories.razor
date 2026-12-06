@@ -1,0 +1,233 @@
+@page "/gestion/categories"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.PeutGererCatalogue)]
+@inject ICategoriesApi CategoriesApi
+
+<PageTitle>Gestion des catégories — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Administration</p>
+        <h1>Gestion des catégories</h1>
+        <p>Organisez les collections avec des libellés simples et cohérents.</p>
+    </div>
+    <button class="btn btn-primary" type="button" @onclick="PreparerCreation">Nouvelle catégorie</button>
+</section>
+
+@if (_messageSucces is not null)
+{
+    <div class="alert alert--success" role="status">@_messageSucces</div>
+}
+@if (_messageErreur is not null)
+{
+    <div class="alert alert--error" role="alert">@_messageErreur</div>
+}
+
+<div class="management-layout management-layout--narrow">
+    <section class="management-form" aria-labelledby="categorie-form-title">
+        <h2 id="categorie-form-title">@(_editionId is null ? "Ajouter une catégorie" : "Modifier la catégorie")</h2>
+
+        <EditForm EditContext="_editContext" OnValidSubmit="EnregistrerAsync" FormName="gestion-categorie">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="field">
+                <label for="categorie-libelle">Libellé</label>
+                <InputText id="categorie-libelle" @bind-Value="_model.Libelle" />
+            </div>
+
+            <div class="form-actions">
+                <button class="btn btn-primary" type="submit" disabled="@_enregistrement">
+                    @(_enregistrement ? "Enregistrement…" : "Enregistrer")
+                </button>
+                @if (_editionId is not null)
+                {
+                    <button class="btn btn-outline" type="button" @onclick="PreparerCreation">Annuler</button>
+                }
+            </div>
+        </EditForm>
+    </section>
+
+    <section class="management-list" aria-labelledby="categorie-list-title">
+        <h2 id="categorie-list-title">Catégories</h2>
+
+        @if (_loading)
+        {
+            <div class="page-loading" role="status">Chargement des catégories…</div>
+            <Skeleton Count="4" />
+        }
+        else if (_categories.Count == 0)
+        {
+            <div class="state-panel">
+                <h3>Aucune catégorie</h3>
+                <p>Créez la première catégorie de la médiathèque.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table">
+                    <caption class="visually-hidden">Liste des catégories</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Libellé</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var categorie in _categories)
+                        {
+                            <tr>
+                                <td><strong>@categorie.Libelle</strong></td>
+                                <td class="table-actions">
+                                    <button class="btn btn-sm btn-outline" type="button" @onclick="() => PreparerModification(categorie)">Modifier</button>
+                                    <button class="btn btn-sm btn-danger" type="button" @onclick="() => DemanderSuppression(categorie)">Supprimer</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>
+
+<ConfirmationModal IsOpen="_suppressionOuverte"
+                   Title="Supprimer cette catégorie ?"
+                   Message="@($"La catégorie « {_categorieASupprimer?.Libelle} » sera supprimée. Cette action est irréversible.")"
+                   ConfirmLabel="Supprimer"
+                   Busy="_suppressionEnCours"
+                   OnConfirm="SupprimerAsync"
+                   OnCancel="AnnulerSuppression" />
+
+@code {
+    private readonly List<CategorieDto> _categories = [];
+    private CategorieFormModel _model = new();
+    private EditContext _editContext = new(new CategorieFormModel());
+    private CategorieDto? _categorieASupprimer;
+    private int? _editionId;
+    private bool _loading = true;
+    private bool _enregistrement;
+    private bool _suppressionOuverte;
+    private bool _suppressionEnCours;
+    private string? _messageSucces;
+    private string? _messageErreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _editContext = new EditContext(_model);
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _loading = true;
+        try
+        {
+            var categories = await CategoriesApi.ListerAsync();
+            _categories.Clear();
+            _categories.AddRange(categories.OrderBy(categorie => categorie.Libelle));
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Les catégories sont momentanément inaccessibles.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void PreparerCreation()
+    {
+        _editionId = null;
+        _model = new CategorieFormModel();
+        _editContext = new EditContext(_model);
+        _messageErreur = null;
+        _messageSucces = null;
+    }
+
+    private void PreparerModification(CategorieDto categorie)
+    {
+        _editionId = categorie.Id;
+        _model = CategorieFormModel.FromDto(categorie);
+        _editContext = new EditContext(_model);
+        _messageErreur = null;
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        _enregistrement = true;
+        _messageErreur = null;
+        try
+        {
+            if (_editionId is null)
+            {
+                await CategoriesApi.CreerAsync(_model.ToRequest());
+            }
+            else
+            {
+                await CategoriesApi.ModifierAsync(_editionId.Value, _model.ToRequest());
+            }
+
+            PreparerCreation();
+            _messageSucces = "La catégorie a été enregistrée.";
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            ApiValidation.Apply(_editContext, exception);
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Les catégories sont momentanément inaccessibles.";
+        }
+        finally
+        {
+            _enregistrement = false;
+        }
+    }
+
+    private void DemanderSuppression(CategorieDto categorie)
+    {
+        _categorieASupprimer = categorie;
+        _suppressionOuverte = true;
+    }
+
+    private void AnnulerSuppression()
+    {
+        _suppressionOuverte = false;
+        _categorieASupprimer = null;
+    }
+
+    private async Task SupprimerAsync()
+    {
+        if (_categorieASupprimer is null)
+        {
+            return;
+        }
+
+        _suppressionEnCours = true;
+        try
+        {
+            await CategoriesApi.SupprimerAsync(_categorieASupprimer.Id);
+            AnnulerSuppression();
+            _messageSucces = "La catégorie a été supprimée.";
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+            AnnulerSuppression();
+        }
+        finally
+        {
+            _suppressionEnCours = false;
+        }
+    }
+}

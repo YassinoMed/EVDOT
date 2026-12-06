@@ -1,8 +1,90 @@
-<div class="nav">
-    <div class="nav-item"><a href="/">Accueil</a></div>
-    <div class="nav-item"><a href="/catalogue">Catalogue</a></div>
-    <div class="nav-item"><a href="/emprunts/mes-emprunts">Mes emprunts</a></div>
-    <div class="nav-item"><a href="/gestion/livres">Gestion catalogue</a></div>
-    <div class="nav-item"><a href="/gestion/emprunts">Suivi emprunts</a></div>
-    <div class="nav-item"><a href="/admin/utilisateurs">Administration</a></div>
-</div>
+@rendermode InteractiveAuto
+@inject NavigationManager Navigation
+
+<button class="nav-toggle"
+        type="button"
+        aria-label="@(_menuOuvert ? "Fermer le menu" : "Ouvrir le menu")"
+        aria-expanded="@_menuOuvert.ToString().ToLowerInvariant()"
+        aria-controls="primary-navigation"
+        @onclick="BasculerMenu">
+    <span class="nav-toggle__lines" aria-hidden="true"></span>
+</button>
+
+@if (_menuOuvert)
+{
+    <button class="sidebar-backdrop"
+            type="button"
+            aria-label="Fermer le menu"
+            @onclick="FermerMenu"></button>
+}
+
+<aside class="sidebar @(_menuOuvert ? "sidebar--open" : string.Empty)" id="primary-navigation">
+    <div class="brand">
+        <a href="/" class="brand-link" @onclick="FermerMenu">
+            <span class="brand__mark" aria-hidden="true">M</span>
+            <span>
+                <strong>MediaLib</strong>
+                <small>La médiathèque de tous</small>
+            </span>
+        </a>
+    </div>
+
+    <nav class="nav" aria-label="Navigation principale">
+        <p class="nav__label">Découvrir</p>
+        <NavLink class="nav-link" href="/" Match="NavLinkMatch.All" @onclick="FermerMenu">Accueil</NavLink>
+        <NavLink class="nav-link" href="/catalogue" @onclick="FermerMenu">Catalogue</NavLink>
+
+        <AuthorizeView>
+            <Authorized>
+                <p class="nav__label">Mon espace</p>
+                <NavLink class="nav-link" href="/emprunts/mes-emprunts" @onclick="FermerMenu">Mes emprunts</NavLink>
+                <NavLink class="nav-link" href="/reservations" @onclick="FermerMenu">Mes réservations</NavLink>
+                <NavLink class="nav-link" href="/favoris" @onclick="FermerMenu">Mes favoris</NavLink>
+                <NavLink class="nav-link" href="/notifications" @onclick="FermerMenu">Notifications</NavLink>
+                <NavLink class="nav-link" href="/amendes" @onclick="FermerMenu">Mes amendes</NavLink>
+                <NavLink class="nav-link" href="/profil/statistiques" @onclick="FermerMenu">Mes statistiques</NavLink>
+                <NavLink class="nav-link" href="/profil/securite" @onclick="FermerMenu">Sécurité</NavLink>
+            </Authorized>
+        </AuthorizeView>
+
+        <AuthorizeView Policy="@Politiques.PeutGererCatalogue">
+            <Authorized>
+                <p class="nav__label">Gestion</p>
+                <NavLink class="nav-link" href="/gestion/tableau-de-bord" @onclick="FermerMenu">Tableau de bord</NavLink>
+                <NavLink class="nav-link" href="/gestion/livres" @onclick="FermerMenu">Livres</NavLink>
+                <NavLink class="nav-link" href="/gestion/inventaire" @onclick="FermerMenu">Inventaire</NavLink>
+                <NavLink class="nav-link" href="/gestion/auteurs" @onclick="FermerMenu">Auteurs</NavLink>
+                <NavLink class="nav-link" href="/gestion/categories" @onclick="FermerMenu">Catégories</NavLink>
+                <NavLink class="nav-link" href="/gestion/emprunts" @onclick="FermerMenu">Suivi des emprunts</NavLink>
+                <NavLink class="nav-link" href="/gestion/avis" @onclick="FermerMenu">Modération des avis</NavLink>
+            </Authorized>
+        </AuthorizeView>
+
+        <AuthorizeView Policy="@Politiques.EstAdmin">
+            <Authorized>
+                <p class="nav__label">Administration</p>
+                <NavLink class="nav-link" href="/admin/utilisateurs" @onclick="FermerMenu">Utilisateurs</NavLink>
+                <NavLink class="nav-link" href="/admin/audit" @onclick="FermerMenu">Journal d'audit</NavLink>
+                <NavLink class="nav-link" href="/admin/maintenance" @onclick="FermerMenu">Maintenance</NavLink>
+            </Authorized>
+        </AuthorizeView>
+    </nav>
+
+    <div class="sidebar__footer">
+        <p>Une collection partagée, un accès simple.</p>
+    </div>
+</aside>
+
+@code {
+    private bool _menuOuvert;
+
+    private void BasculerMenu()
+    {
+        _menuOuvert = !_menuOuvert;
+    }
+
+    private void FermerMenu()
+    {
+        _menuOuvert = false;
+    }
+}

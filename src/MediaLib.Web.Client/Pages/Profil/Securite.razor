@@ -1,0 +1,251 @@
+@page "/profil/securite"
+@rendermode InteractiveAuto
+@attribute [Authorize]
+@inject ICompteApi CompteApi
+
+<PageTitle>Sécurité du compte — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Votre compte</p>
+        <h1>Sécurité</h1>
+        <p>Mot de passe robuste et double authentification TOTP.</p>
+    </div>
+</section>
+
+@if (_messageSucces is not null)
+{
+    <div class="alert alert--success" role="status" aria-live="polite">@_messageSucces</div>
+}
+@if (_erreur is not null)
+{
+    <div class="alert alert--error" role="alert">@_erreur</div>
+}
+
+<div class="admin-layout">
+    <section class="management-form" aria-labelledby="mdp-title">
+        <div class="section-heading section-heading--compact">
+            <h2 id="mdp-title">Changer de mot de passe</h2>
+        </div>
+        <EditForm EditContext="_motDePasseContext" OnValidSubmit="ChangerMotDePasseAsync" FormName="changer-mot-de-passe">
+            <DataAnnotationsValidator />
+            <div class="field">
+                <label for="mdp-actuel">Mot de passe actuel</label>
+                <InputText id="mdp-actuel" type="password" @bind-Value="_motDePasseModel.MotDePasseActuel" />
+            </div>
+            <div class="field">
+                <label for="mdp-nouveau">Nouveau mot de passe</label>
+                <InputText id="mdp-nouveau" type="password" @bind-Value="_motDePasseModel.NouveauMotDePasse" />
+                <small>Au moins 8 caractères, une majuscule et un chiffre. Vérifié contre les fuites connues (HIBP).</small>
+            </div>
+            <div class="form-actions">
+                <button class="btn btn-primary" type="submit" disabled="@_motDePasseEnCours">
+                    @(_motDePasseEnCours ? "Enregistrement…" : "Mettre à jour")
+                </button>
+            </div>
+        </EditForm>
+    </section>
+
+    <section class="management-form" aria-labelledby="2fa-title">
+        <div class="section-heading section-heading--compact">
+            <h2 id="2fa-title">Double authentification (TOTP)</h2>
+        </div>
+
+        @if (_setup is not null)
+        {
+            <p>Scannez ce secret dans votre application d'authentification :</p>
+            <p class="totp-secret"><code>@_setup.Secret</code></p>
+            <p><code class="visually-hidden">@_setup.UriOtpauth</code></p>
+            <EditForm EditContext="_activationContext" OnValidSubmit="ActiverDeuxFacteursAsync" FormName="activer-2fa">
+                <DataAnnotationsValidator />
+                <div class="field">
+                    <label for="code-activation">Code à 6 chiffres</label>
+                    <InputText id="code-activation" inputmode="numeric" maxlength="6" @bind-Value="_codeActivation" />
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-primary" type="submit" disabled="@_deuxFacteursEnCours">
+                        Activer
+                    </button>
+                </div>
+            </EditForm>
+        }
+        else if (_deuxFacteursActif)
+        {
+            <p><span class="status-badge status-badge--active">Activée</span> Votre compte exige un code TOTP à chaque connexion.</p>
+            <EditForm EditContext="_desactivationContext" OnValidSubmit="DesactiverDeuxFacteursAsync" FormName="desactiver-2fa">
+                <DataAnnotationsValidator />
+                <div class="field">
+                    <label for="mdp-desactivation">Mot de passe</label>
+                    <InputText id="mdp-desactivation" type="password" @bind-Value="_motDePasseDesactivation" />
+                </div>
+                <div class="field">
+                    <label for="code-desactivation">Code TOTP</label>
+                    <InputText id="code-desactivation" inputmode="numeric" maxlength="6" @bind-Value="_codeDesactivation" />
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-danger" type="submit" disabled="@_deuxFacteursEnCours">
+                        Désactiver
+                    </button>
+                </div>
+            </EditForm>
+        }
+        else
+        {
+            <p><span class="status-badge status-badge--late">Inactive</span> Renforcez votre compte avec un code à usage unique.</p>
+            <button class="btn btn-primary" type="button" @onclick="InitierDeuxFacteursAsync" disabled="@_deuxFacteursEnCours">
+                Démarrer l'appairage
+            </button>
+        }
+    </section>
+</div>
+
+@code {
+    private sealed class MotDePasseForm
+    {
+        public string MotDePasseActuel { get; set; } = string.Empty;
+        public string NouveauMotDePasse { get; set; } = string.Empty;
+    }
+
+    private MotDePasseForm _motDePasseModel = new();
+    private EditContext _motDePasseContext = default!;
+    private EditContext _activationContext = default!;
+    private EditContext _desactivationContext = default!;
+    private string _codeActivation = string.Empty;
+    private string _codeDesactivation = string.Empty;
+    private string _motDePasseDesactivation = string.Empty;
+    private DeuxFacteursSetupDto? _setup;
+    private bool _deuxFacteursActif;
+    private bool _motDePasseEnCours;
+    private bool _deuxFacteursEnCours;
+    private string? _erreur;
+    private string? _messageSucces;
+
+    protected override void OnInitialized()
+    {
+        _motDePasseContext = new EditContext(_motDePasseModel);
+        _activationContext = new EditContext(new DeuxFacteursActiverRequest());
+        _desactivationContext = new EditContext(new DeuxFacteursDesactiverRequest());
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _deuxFacteursActif = (await CompteApi.EtatDeuxFacteursAsync()).Actif;
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service de sécurité est momentanément inaccessible.";
+        }
+    }
+
+    private async Task ChangerMotDePasseAsync()
+    {
+        _motDePasseEnCours = true;
+        _erreur = null;
+        _messageSucces = null;
+
+        try
+        {
+            await CompteApi.ChangerMotDePasseAsync(
+                _motDePasseModel.MotDePasseActuel,
+                _motDePasseModel.NouveauMotDePasse);
+            _messageSucces = "Mot de passe mis à jour. Vos autres sessions ont été déconnectées.";
+            _motDePasseModel = new MotDePasseForm();
+            _motDePasseContext = new EditContext(_motDePasseModel);
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service de sécurité est momentanément inaccessible.";
+        }
+        finally
+        {
+            _motDePasseEnCours = false;
+        }
+    }
+
+    private async Task InitierDeuxFacteursAsync()
+    {
+        _deuxFacteursEnCours = true;
+        _erreur = null;
+
+        try
+        {
+            _setup = await CompteApi.InitierDeuxFacteursAsync();
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service de sécurité est momentanément inaccessible.";
+        }
+        finally
+        {
+            _deuxFacteursEnCours = false;
+        }
+    }
+
+    private async Task ActiverDeuxFacteursAsync()
+    {
+        _deuxFacteursEnCours = true;
+        _erreur = null;
+
+        try
+        {
+            await CompteApi.ActiverDeuxFacteursAsync(_codeActivation);
+            _setup = null;
+            _codeActivation = string.Empty;
+            _deuxFacteursActif = true;
+            _messageSucces = "Double authentification activée. Conservez votre application d'authentification en lieu sûr.";
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service de sécurité est momentanément inaccessible.";
+        }
+        finally
+        {
+            _deuxFacteursEnCours = false;
+        }
+    }
+
+    private async Task DesactiverDeuxFacteursAsync()
+    {
+        _deuxFacteursEnCours = true;
+        _erreur = null;
+
+        try
+        {
+            await CompteApi.DesactiverDeuxFacteursAsync(_motDePasseDesactivation, _codeDesactivation);
+            _motDePasseDesactivation = string.Empty;
+            _codeDesactivation = string.Empty;
+            _deuxFacteursActif = false;
+            _messageSucces = "Double authentification désactivée.";
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service de sécurité est momentanément inaccessible.";
+        }
+        finally
+        {
+            _deuxFacteursEnCours = false;
+        }
+    }
+}

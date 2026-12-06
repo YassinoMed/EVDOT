@@ -1,0 +1,45 @@
+@rendermode InteractiveAuto
+@inject IJSRuntime JSRuntime
+
+<button class="theme-toggle"
+        type="button"
+        aria-pressed="@_sombre.ToString().ToLowerInvariant()"
+        aria-label="@(_sombre ? "Repasser en thème clair" : "Passer en thème sombre")"
+        title="@(_sombre ? "Thème clair" : "Thème sombre")"
+        @onclick="BasculerAsync">
+    <span aria-hidden="true">@(_sombre ? "☀️" : "🌙")</span>
+</button>
+
+@code {
+    private bool _sombre;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            _sombre = await JSRuntime.InvokeAsync<bool>("mediaLibTheme.estSombre");
+            StateHasChanged();
+        }
+        catch (JSException)
+        {
+            // Le script de thème n'est pas chargé : le thème système reste appliqué.
+        }
+    }
+
+    private async Task BasculerAsync()
+    {
+        _sombre = !_sombre;
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("mediaLibTheme.definir", _sombre);
+        }
+        catch (JSException)
+        {
+        }
+    }
+}

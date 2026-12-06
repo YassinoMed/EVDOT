@@ -1,0 +1,48 @@
+@page "/"
+@rendermode InteractiveAuto
+
+<PageTitle>MediaLib — Votre médiathèque</PageTitle>
+
+<section class="hero">
+    <div class="hero__content">
+        <p class="eyebrow">Médiathèque collective</p>
+        <h1>Des livres à découvrir, des histoires à partager.</h1>
+        <p class="hero__lead">
+            Explorez le catalogue, suivez vos emprunts et gérez les collections depuis
+            une interface simple et accessible.
+        </p>
+        <div class="hero__actions">
+            <a class="btn btn-primary btn-lg" href="/catalogue">Parcourir le catalogue</a>
+            <a class="btn btn-outline btn-lg" href="/inscription">Créer un compte</a>
+        </div>
+    </div>
+    <div class="hero__visual" aria-hidden="true">
+        <div class="book-stack">
+            <span class="book book--one"></span>
+            <span class="book book--two"></span>
+            <span class="book book--three"></span>
+        </div>
+    </div>
+</section>
+
+<section class="feature-grid" aria-labelledby="services-title">
+    <div class="section-heading">
+        <p class="eyebrow">Un service complet</p>
+        <h2 id="services-title"> MediaLib en trois gestes</h2>
+    </div>
+    <article class="feature-card">
+        <span class="feature-card__number" aria-hidden="true">01</span>
+        <h3>Trouvez votre prochaine lecture</h3>
+        <p>Filtrez les ouvrages par titre, auteur ou catégorie et consultez les disponibilités en temps réel.</p>
+    </article>
+    <article class="feature-card">
+        <span class="feature-card__number" aria-hidden="true">02</span>
+        <h3>Empruntez en quelques secondes</h3>
+        <p>Connectez-vous pour réserver un livre et recevoir une alerte claire en cas de retard.</p>
+    </article>
+    <article class="feature-card">
+        <span class="feature-card__number" aria-hidden="true">03</span>
+        <h3>Contribuez à la collection</h3>
+        <p>Les bibliothécaires et administrateurs disposent d'outils dédiés pour le suivi des collections.</p>
+    </article>
+</section>

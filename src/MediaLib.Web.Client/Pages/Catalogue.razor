@@ -1,5 +1,189 @@
 @page "/catalogue"
-@using MediaLib.Shared
+@rendermode InteractiveAuto
+@inject ILivresApi LivresApi
+@inject ICategoriesApi CategoriesApi
 
-<h1>Catalogue</h1>
-<p>Page de catalogue en cours d'implémentation (E5-4).</p>
+<PageTitle>Catalogue — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Collection</p>
+        <h1>Catalogue</h1>
+        <p>Découvrez les ouvrages disponibles et leurs disponibilités.</p>
+    </div>
+</section>
+
+<section class="filter-panel" aria-labelledby="catalogue-search-title">
+    <h2 id="catalogue-search-title" class="visually-hidden">Rechercher dans le catalogue</h2>
+    <form class="filter-form" @onsubmit="RechercherAsync" @onsubmit:preventDefault>
+        <div class="field field--grow">
+            <label for="catalogue-recherche">Recherche</label>
+            <input id="catalogue-recherche"
+                   type="search"
+                   placeholder="Titre ou auteur"
+                   autocomplete="off"
+                   @bind="_recherche" />
+        </div>
+        <div class="field">
+            <label for="catalogue-categorie">Catégorie</label>
+            <select id="catalogue-categorie" @bind="_categorieId">
+                <option value="">Toutes les catégories</option>
+                @foreach (var categorie in _categories)
+                {
+                    <option value="@categorie.Id">@categorie.Libelle</option>
+                }
+            </select>
+        </div>
+        <button class="btn btn-primary" type="submit" disabled="@_loading">
+            Rechercher
+        </button>
+    </form>
+</section>
+
+@if (_loading)
+{
+    <div class="page-loading" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Chargement du catalogue…</span>
+    </div>
+    <Skeleton Count="6" />
+}
+else if (_errorMessage is not null)
+{
+    <section class="state-panel state-panel--error" role="alert">
+        <h2>Le catalogue n'a pas pu être chargé</h2>
+        <p>@_errorMessage</p>
+        <button class="btn btn-primary" type="button" @onclick="ChargerAsync">Réessayer</button>
+    </section>
+}
+else if (_resultat is null || _resultat.Items.Count == 0)
+{
+    <section class="state-panel">
+        <h2>Aucun livre trouvé</h2>
+        <p>Essayez un autre terme ou élargissez les filtres.</p>
+        <button class="btn btn-outline" type="button" @onclick="ReinitialiserAsync">Réinitialiser les filtres</button>
+    </section>
+}
+else
+{
+    <div class="result-summary" role="status" aria-live="polite">
+        <strong>@_resultat.Total</strong> ouvrage(s) disponible(s)
+    </div>
+
+    <section class="book-grid" aria-label="Résultats du catalogue">
+        @foreach (var livre in _resultat.Items)
+        {
+            <article class="book-card">
+                <a class="book-card__cover" href="@($"/livres/{livre.Id}")" tabindex="-1" aria-hidden="true">
+                    @if (!string.IsNullOrWhiteSpace(livre.CouvertureUrl))
+                    {
+                        <img src="@livre.CouvertureUrl" alt="" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="book-card__placeholder" aria-hidden="true">@livre.Titre</span>
+                    }
+                </a>
+                <div class="book-card__body">
+                    <p class="book-card__category">@livre.CategorieLibelle</p>
+                    <h2><a href="@($"/livres/{livre.Id}")">@livre.Titre</a></h2>
+                    <p class="book-card__author">@livre.AuteurNomComplet</p>
+                    <dl class="book-card__meta">
+                        <div>
+                            <dt>Disponibles</dt>
+                            <dd>@livre.NombreDisponibles / @livre.NombreExemplaires</dd>
+                        </div>
+                        @if (livre.AnneePublication is not null)
+                        {
+                            <div>
+                                <dt>Année</dt>
+                                <dd>@livre.AnneePublication</dd>
+                            </div>
+                        }
+                    </dl>
+                    <span class="availability @(livre.NombreDisponibles > 0 ? "availability--ok" : "availability--unavailable")">
+                        @(livre.NombreDisponibles > 0 ? "Disponible" : "Indisponible")
+                    </span>
+                </div>
+            </article>
+        }
+    </section>
+
+    <Pagination Page="_resultat.Page"
+                Taille="_resultat.Taille"
+                Total="_resultat.Total"
+                OnPageChanged="ChangerPageAsync" />
+}
+
+@code {
+    private readonly List<CategorieDto> _categories = [];
+    private PagedResult<LivreResume>? _resultat;
+    private string _recherche = string.Empty;
+    private int? _categorieId;
+    private int _page = 1;
+    private const int PageSize = 12;
+    private bool _loading = true;
+    private string? _errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _loading = true;
+        _errorMessage = null;
+
+        try
+        {
+            if (_categories.Count == 0)
+            {
+                _categories.AddRange(await CategoriesApi.ListerAsync());
+            }
+
+            var filtre = new LivreFiltre(
+                Titre: string.IsNullOrWhiteSpace(_recherche) ? null : _recherche.Trim(),
+                Auteur: null,
+                CategorieId: _categorieId,
+                Page: _page,
+                Taille: PageSize,
+                Tri: "titre",
+                Sens: "asc");
+
+            _resultat = await LivresApi.RechercherAsync(filtre);
+        }
+        catch (ApiException exception)
+        {
+            _errorMessage = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage = "Le catalogue est momentanément inaccessible.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task RechercherAsync()
+    {
+        _page = 1;
+        return ChargerAsync();
+    }
+
+    private async Task ChangerPageAsync(int page)
+    {
+        _page = page;
+        await ChargerAsync();
+    }
+
+    private async Task ReinitialiserAsync()
+    {
+        _recherche = string.Empty;
+        _categorieId = null;
+        _page = 1;
+        await ChargerAsync();
+    }
+}

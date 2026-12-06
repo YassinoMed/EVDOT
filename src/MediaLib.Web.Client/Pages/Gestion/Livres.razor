@@ -1,0 +1,362 @@
+@page "/gestion/livres"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.PeutGererCatalogue)]
+@inject ILivresApi LivresApi
+@inject IAuteursApi AuteursApi
+@inject ICategoriesApi CategoriesApi
+
+<PageTitle>Gestion des livres — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Administration</p>
+        <h1>Gestion du catalogue</h1>
+        <p>Créez, modifiez et retirez les ouvrages de la collection.</p>
+    </div>
+    <div class="dashboard-links">
+        <a class="btn btn-outline" href="/api/livres/export.csv">Export CSV</a>
+        <a class="btn btn-outline" href="/gestion/import">Import CSV</a>
+        <button class="btn btn-primary" type="button" @onclick="PreparerCreationAsync">
+            Nouveau livre
+        </button>
+    </div>
+</section>
+
+@if (_messageSucces is not null)
+{
+    <div class="alert alert--success" role="status" aria-live="polite">@_messageSucces</div>
+}
+@if (_messageErreur is not null)
+{
+    <div class="alert alert--error" role="alert">@_messageErreur</div>
+}
+
+<div class="management-layout">
+    <section class="management-form" aria-labelledby="livre-form-title">
+        <div class="section-heading section-heading--compact">
+            <h2 id="livre-form-title">@(_editionId is null ? "Ajouter un livre" : $"Modifier « {_model.Titre} »")</h2>
+        </div>
+
+        @if (_loadingReferences)
+        {
+            <div class="page-loading" role="status">Chargement des auteurs et catégories…</div>
+        }
+        else
+        {
+            <EditForm EditContext="_editContext" OnValidSubmit="EnregistrerAsync" FormName="gestion-livre">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="field">
+                    <label for="livre-titre">Titre</label>
+                    <InputText id="livre-titre" @bind-Value="_model.Titre" />
+                </div>
+                <div class="field">
+                    <label for="livre-isbn">ISBN</label>
+                    <InputText id="livre-isbn" @bind-Value="_model.Isbn" />
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="livre-auteur">Auteur</label>
+                        <InputSelect id="livre-auteur" @bind-Value="_model.AuteurId">
+                            <option value="0">Sélectionner…</option>
+                            @foreach (var auteur in _auteurs)
+                            {
+                                <option value="@auteur.Id">@auteur.NomComplet</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="field">
+                        <label for="livre-categorie">Catégorie</label>
+                        <InputSelect id="livre-categorie" @bind-Value="_model.CategorieId">
+                            <option value="0">Sélectionner…</option>
+                            @foreach (var categorie in _categories)
+                            {
+                                <option value="@categorie.Id">@categorie.Libelle</option>
+                            }
+                        </InputSelect>
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="livre-annee">Année de publication</label>
+                        <InputNumber id="livre-annee" @bind-Value="_model.AnneePublication" />
+                    </div>
+                    <div class="field">
+                        <label for="livre-exemplaires">Nombre d'exemplaires</label>
+                        <InputNumber id="livre-exemplaires" @bind-Value="_model.NombreExemplaires" />
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="livre-resume">Résumé</label>
+                    <InputTextArea id="livre-resume" rows="4" @bind-Value="_model.Resume" />
+                </div>
+                <div class="field">
+                    <label for="livre-couverture">URL de couverture</label>
+                    <InputText id="livre-couverture" type="url" @bind-Value="_model.CouvertureUrl" />
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-primary" type="submit" disabled="@_enregistrement">
+                        @(_enregistrement ? "Enregistrement…" : "Enregistrer")
+                    </button>
+                    @if (_editionId is not null)
+                    {
+                        <button class="btn btn-outline" type="button" @onclick="PreparerCreationAsync">Annuler</button>
+                    }
+                </div>
+            </EditForm>
+        }
+    </section>
+
+    <section class="management-list" aria-labelledby="livre-list-title">
+        <div class="section-heading section-heading--compact">
+            <h2 id="livre-list-title">Livres</h2>
+        </div>
+
+        @if (_loading)
+        {
+            <div class="page-loading" role="status" aria-live="polite">Chargement des livres…</div>
+            <Skeleton Count="4" />
+        }
+        else if (_livres.Count == 0)
+        {
+            <div class="state-panel">
+                <h3>Aucun livre</h3>
+                <p>Ajoutez le premier ouvrage à la collection.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table">
+                    <caption class="visually-hidden">Liste des livres de la collection</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Titre</th>
+                            <th scope="col">Auteur</th>
+                            <th scope="col">Catégorie</th>
+                            <th scope="col">Stock</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var livre in _livres)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@livre.Titre</strong>
+                                    <small>@livre.Isbn</small>
+                                </td>
+                                <td>@livre.AuteurNomComplet</td>
+                                <td>@livre.CategorieLibelle</td>
+                                <td>@livre.NombreDisponibles / @livre.NombreExemplaires</td>
+                                <td class="table-actions">
+                                    <button class="btn btn-sm btn-outline" type="button" @onclick="() => PreparerModificationAsync(livre.Id)">Modifier</button>
+                                    <button class="btn btn-sm btn-danger" type="button" @onclick="() => DemanderSuppression(livre)">Supprimer</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>
+
+<ConfirmationModal IsOpen="_suppressionOuverte"
+                   Title="Supprimer ce livre ?"
+                   Message="@($"L'ouvrage « {_livreASupprimer?.Titre} » sera retiré du catalogue. Cette action est irréversible.")"
+                   ConfirmLabel="Supprimer"
+                   Busy="_suppressionEnCours"
+                   OnConfirm="SupprimerAsync"
+                   OnCancel="AnnulerSuppression" />
+
+@code {
+    private readonly List<AuteurDto> _auteurs = [];
+    private readonly List<CategorieDto> _categories = [];
+    private readonly List<LivreResume> _livres = [];
+    private LivreFormModel _model = new();
+    private EditContext _editContext = new(new LivreFormModel());
+    private LivreResume? _livreASupprimer;
+    private int? _editionId;
+    private bool _loading = true;
+    private bool _loadingReferences = true;
+    private bool _enregistrement;
+    private bool _suppressionOuverte;
+    private bool _suppressionEnCours;
+    private string? _messageSucces;
+    private string? _messageErreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _editContext = new EditContext(_model);
+        await ChargerReferencesAsync();
+        await ChargerAsync();
+    }
+
+    private async Task ChargerReferencesAsync()
+    {
+        _loadingReferences = true;
+        try
+        {
+            var auteurs = await AuteursApi.ListerAsync();
+            var categories = await CategoriesApi.ListerAsync();
+            _auteurs.Clear();
+            _auteurs.AddRange(auteurs);
+            _categories.Clear();
+            _categories.AddRange(categories);
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Les référentiels sont momentanément inaccessibles.";
+        }
+        finally
+        {
+            _loadingReferences = false;
+        }
+    }
+
+    private async Task ChargerAsync()
+    {
+        _loading = true;
+        _messageErreur = null;
+
+        try
+        {
+            var filtre = new LivreFiltre(Page: 1, Taille: 100, Tri: "titre", Sens: "asc");
+            var resultat = await LivresApi.RechercherAsync(filtre);
+            _livres.Clear();
+            _livres.AddRange(resultat.Items);
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le catalogue est momentanément inaccessible.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void PreparerCreationAsync()
+    {
+        _editionId = null;
+        _model = new LivreFormModel();
+        _editContext = new EditContext(_model);
+        _messageErreur = null;
+        _messageSucces = null;
+    }
+
+    private async Task PreparerModificationAsync(int id)
+    {
+        _messageErreur = null;
+        try
+        {
+            var livre = await LivresApi.ObtenirAsync(id);
+            if (livre is null)
+            {
+                _messageErreur = "Le livre demandé est introuvable.";
+                return;
+            }
+
+            _editionId = id;
+            _model = LivreFormModel.FromDetail(livre);
+            _editContext = new EditContext(_model);
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        _enregistrement = true;
+        _messageErreur = null;
+        _messageSucces = null;
+
+        try
+        {
+            if (_editionId is null)
+            {
+                await LivresApi.CreerAsync(_model.ToCreate());
+                PreparerCreationAsync();
+                _messageSucces = "Le livre a été ajouté au catalogue.";
+            }
+            else
+            {
+                await LivresApi.ModifierAsync(_editionId.Value, _model.ToModify());
+                PreparerCreationAsync();
+                _messageSucces = "Le livre a été modifié.";
+            }
+
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            ApiValidation.Apply(_editContext, exception);
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le catalogue est momentanément inaccessible.";
+        }
+        finally
+        {
+            _enregistrement = false;
+        }
+    }
+
+    private void DemanderSuppression(LivreResume livre)
+    {
+        _livreASupprimer = livre;
+        _suppressionOuverte = true;
+    }
+
+    private void AnnulerSuppression()
+    {
+        _suppressionOuverte = false;
+        _livreASupprimer = null;
+    }
+
+    private async Task SupprimerAsync()
+    {
+        if (_livreASupprimer is null)
+        {
+            return;
+        }
+
+        _suppressionEnCours = true;
+        _messageErreur = null;
+
+        try
+        {
+            await LivresApi.SupprimerAsync(_livreASupprimer.Id);
+            _messageSucces = "Le livre a été supprimé.";
+            AnnulerSuppression();
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+            AnnulerSuppression();
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le catalogue est momentanément inaccessible.";
+        }
+        finally
+        {
+            _suppressionEnCours = false;
+        }
+    }
+}

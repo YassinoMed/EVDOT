@@ -1,0 +1,444 @@
+@page "/livres/{Id:int}"
+@rendermode InteractiveAuto
+@inject ILivresApi LivresApi
+@inject IEmpruntsApi EmpruntsApi
+@inject IFavorisApi FavorisApi
+@inject IReservationsApi ReservationsApi
+@inject IAvisApi AvisApi
+
+<PageTitle>@(_livre?.Titre ?? "Détail du livre") — MediaLib</PageTitle>
+
+@if (_loading)
+{
+    <div class="page-loading" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Chargement du livre…</span>
+    </div>
+    <Skeleton Count="3" />
+}
+else if (_erreur is not null)
+{
+    <section class="state-panel state-panel--error" role="alert">
+        <h1>Livre indisponible</h1>
+        <p>@_erreur</p>
+        <a class="btn btn-primary" href="/catalogue">Retour au catalogue</a>
+    </section>
+}
+else if (_livre is not null)
+{
+    <nav class="breadcrumb" aria-label="Fil d'Ariane">
+        <a href="/catalogue">Catalogue</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">@_livre.Titre</span>
+    </nav>
+
+    <article class="book-detail">
+        <div class="book-detail__cover">
+            @if (!string.IsNullOrWhiteSpace(_livre.CouvertureUrl))
+            {
+                <img src="@_livre.CouvertureUrl" alt="Couverture de @_livre.Titre" />
+            }
+            else
+            {
+                <div class="book-cover-placeholder" role="img" aria-label="Couverture de @_livre.Titre">
+                    <span>@_livre.Titre</span>
+                </div>
+            }
+        </div>
+
+        <div class="book-detail__content">
+            <p class="eyebrow">@_livre.CategorieLibelle</p>
+            <h1>@_livre.Titre</h1>
+            <p class="book-detail__author">par @_livre.AuteurNomComplet</p>
+
+            @if (!string.IsNullOrWhiteSpace(_livre.Resume))
+            {
+                <div class="book-detail__summary">
+                    <h2>Résumé</h2>
+                    <p>@_livre.Resume</p>
+                </div>
+            }
+
+            @if (_livre.NoteMoyenne is { } moyenne)
+            {
+                <p class="book-detail__rating" aria-label="@($"Note moyenne {moyenne} sur 5 pour {_livre.NombreAvis} avis")">
+                    <strong>@moyenne.ToString("0.0", Culture) / 5</strong>
+                    <span>· @_livre.NombreAvis avis</span>
+                </p>
+            }
+
+            <dl class="detail-list">
+                <div>
+                    <dt>ISBN</dt>
+                    <dd>@_livre.Isbn</dd>
+                </div>
+                @if (_livre.AnneePublication is not null)
+                {
+                    <div>
+                        <dt>Année de publication</dt>
+                        <dd>@_livre.AnneePublication</dd>
+                    </div>
+                }
+                <div>
+                    <dt>Exemplaires</dt>
+                    <dd>@_livre.NombreExemplaires</dd>
+                </div>
+                <div>
+                    <dt>Disponibles</dt>
+                    <dd>@_livre.NombreDisponibles</dd>
+                </div>
+            </dl>
+
+            @if (_messageSucces is not null)
+            {
+                <div class="alert alert--success" role="status" aria-live="polite">@_messageSucces</div>
+            }
+            @if (_messageErreur is not null)
+            {
+                <div class="alert alert--error" role="alert">@_messageErreur</div>
+            }
+
+            <AuthorizeView>
+                <Authorized>
+                    <div class="book-detail__actions">
+                        <button class="btn btn-primary btn-lg"
+                                type="button"
+                                disabled="@(_empruntEnCours || _livre.NombreDisponibles <= 0)"
+                                @onclick="EmprunterAsync">
+                            @(_empruntEnCours ? "Emprunt en cours…" : "Emprunter ce livre")
+                        </button>
+                        <button class="btn btn-outline"
+                                type="button"
+                                disabled="@(_favoriEnCours)"
+                                @onclick="BasculerFavoriAsync">
+                            @(_favoriEnCours ? "…" : _estFavori ? "★ Retirer des favoris" : "☆ Ajouter aux favoris")
+                        </button>
+                        @if (_livre.NombreDisponibles <= 0)
+                        {
+                            <button class="btn btn-outline"
+                                    type="button"
+                                    disabled="@(_reservationEnCours)"
+                                    @onclick="ReserverAsync">
+                                @(_reservationEnCours ? "Réservation…" : "Réserver (file d'attente)")
+                            </button>
+                        }
+                    </div>
+                </Authorized>
+                <NotAuthorized>
+                    <p class="auth-prompt">
+                        <a href="@($"/connexion?returnUrl=/livres/{Id}")">Connectez-vous</a>
+                        pour emprunter ce livre.
+                    </p>
+                </NotAuthorized>
+            </AuthorizeView>
+
+            @if (_avis.Count > 0)
+            {
+                <section class="book-detail__avis" aria-labelledby="avis-title">
+                    <h2 id="avis-title">Avis des lecteurs</h2>
+                    <ul class="avis-list" role="list">
+                        @foreach (var avis in _avis)
+                        {
+                            <li class="avis">
+                                <p class="avis__header">
+                                    <strong>@avis.UtilisateurNomComplet</strong>
+                                    <span aria-label="@($"Note {avis.Note} sur 5")">@avis.Note / 5</span>
+                                </p>
+                                @if (!string.IsNullOrWhiteSpace(avis.Commentaire))
+                                {
+                                    <p class="avis__texte">@avis.Commentaire</p>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            <AuthorizeView>
+                <Authorized>
+                    <AuthorizeView Policy="@Politiques.PeutGererCatalogue">
+                        <Authorized Context="contextePersonnel">
+                            <section class="book-detail__avis" aria-labelledby="couverture-title">
+                                <h2 id="couverture-title">Couverture (personnel)</h2>
+                                <InputFile accept="image/jpeg,image/png,image/webp" OnChange="TeleverserCouvertureAsync" disabled="@_couvertureEnCours" />
+                                @if (_livre.CouvertureUrl is not null)
+                                {
+                                    <button class="btn btn-sm btn-danger" type="button"
+                                            @onclick="SupprimerCouvertureAsync" disabled="@_couvertureEnCours">
+                                        Supprimer la couverture
+                                    </button>
+                                }
+                            </section>
+                        </Authorized>
+                    </AuthorizeView>
+                    <section class="book-detail__avis" aria-labelledby="mon-avis-title">
+                        <h2 id="mon-avis-title">Donner mon avis</h2>
+                        <p><small>Seuls les membres ayant emprunté ce livre peuvent déposer un avis (modéré avant publication).</small></p>
+                        <div class="field">
+                            <label for="avis-note">Note</label>
+                            <select id="avis-note" @bind="_avisNote">
+                                <option value="5">5 — Excellent</option>
+                                <option value="4">4 — Très bon</option>
+                                <option value="3">3 — Correct</option>
+                                <option value="2">2 — Décevant</option>
+                                <option value="1">1 — À éviter</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="avis-commentaire">Commentaire (facultatif, 1000 caractères max)</label>
+                            <textarea id="avis-commentaire" rows="3" maxlength="1000" @bind="_avisCommentaire"></textarea>
+                        </div>
+                        <button class="btn btn-outline" type="button" @onclick="PublierAvisAsync" disabled="@(_avisEnCours)">
+                            @(_avisEnCours ? "Envoi…" : "Publier mon avis")
+                        </button>
+                    </section>
+                </Authorized>
+            </AuthorizeView>
+        </div>
+    </article>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private LivreDetail? _livre;
+    private List<AvisDto> _avis = [];
+    private bool _loading = true;
+    private bool _empruntEnCours;
+    private bool _favoriEnCours;
+    private bool _reservationEnCours;
+    private bool _avisEnCours;
+    private bool _estFavori;
+    private bool _couvertureEnCours;
+    private int _avisNote = 5;
+    private string? _avisCommentaire;
+    private string? _erreur;
+    private string? _messageSucces;
+    private string? _messageErreur;
+
+    private static readonly System.Globalization.CultureInfo Culture =
+        System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _loading = true;
+        _erreur = null;
+        _messageSucces = null;
+        _messageErreur = null;
+
+        try
+        {
+            _livre = await LivresApi.ObtenirAsync(Id);
+            if (_livre is null)
+            {
+                _erreur = "Ce livre n'existe pas ou n'est plus disponible.";
+            }
+            else
+            {
+                var avis = await AvisApi.ParLivreAsync(Id);
+                _avis = avis;
+                var favoris = await FavorisApi.MesFavorisAsync();
+                _estFavori = favoris.Any(favori => favori.LivreId == Id);
+            }
+        }
+        catch (ApiException exception) when (exception.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            // Avis/favoris exigent une session : le catalogue reste visible.
+            try
+            {
+                _livre = await LivresApi.ObtenirAsync(Id);
+                if (_livre is null)
+                {
+                    _erreur = "Ce livre n'existe pas ou n'est plus disponible.";
+                }
+            }
+            catch (Exception)
+            {
+                _erreur = "Le service du catalogue est momentanément inaccessible.";
+            }
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service du catalogue est momentanément inaccessible.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task EmprunterAsync()
+    {
+        _empruntEnCours = true;
+        _messageSucces = null;
+        _messageErreur = null;
+
+        try
+        {
+            await EmpruntsApi.EmprunterAsync(Id);
+            await ChargerAsync();
+            _messageSucces = "Le livre a bien été emprunté.";
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service d'emprunt est momentanément inaccessible.";
+        }
+        finally
+        {
+            _empruntEnCours = false;
+        }
+    }
+
+    private async Task BasculerFavoriAsync()
+    {
+        _favoriEnCours = true;
+        _messageSucces = null;
+        _messageErreur = null;
+
+        try
+        {
+            if (_estFavori)
+            {
+                await FavorisApi.SupprimerAsync(Id);
+                _estFavori = false;
+                _messageSucces = "Livre retiré de vos favoris.";
+            }
+            else
+            {
+                await FavorisApi.AjouterAsync(Id);
+                _estFavori = true;
+                _messageSucces = "Livre ajouté à vos favoris.";
+            }
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service des favoris est momentanément inaccessible.";
+        }
+        finally
+        {
+            _favoriEnCours = false;
+        }
+    }
+
+    private async Task ReserverAsync()
+    {
+        _reservationEnCours = true;
+        _messageSucces = null;
+        _messageErreur = null;
+
+        try
+        {
+            await ReservationsApi.CreerAsync(Id);
+            _messageSucces = "Vous êtes dans la file d'attente. Vous serez notifié dès qu'un exemplaire sera disponible.";
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service des réservations est momentanément inaccessible.";
+        }
+        finally
+        {
+            _reservationEnCours = false;
+        }
+    }
+
+    private async Task TeleverserCouvertureAsync(InputFileChangeEventArgs args)
+    {
+        _couvertureEnCours = true;
+        _messageSucces = null;
+        _messageErreur = null;
+
+        try
+        {
+            await LivresApi.TeleverserCouvertureAsync(Id, args.File);
+            _messageSucces = "Couverture mise à jour.";
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service du catalogue est momentanément inaccessible.";
+        }
+        finally
+        {
+            _couvertureEnCours = false;
+        }
+    }
+
+    private async Task SupprimerCouvertureAsync()
+    {
+        _couvertureEnCours = true;
+        _messageSucces = null;
+        _messageErreur = null;
+
+        try
+        {
+            await LivresApi.SupprimerCouvertureAsync(Id);
+            _messageSucces = "Couverture supprimée.";
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service du catalogue est momentanément inaccessible.";
+        }
+        finally
+        {
+            _couvertureEnCours = false;
+        }
+    }
+
+    private async Task PublierAvisAsync()
+    {
+        _avisEnCours = true;
+        _messageSucces = null;
+        _messageErreur = null;
+
+        try
+        {
+            await AvisApi.PublierAsync(Id, _avisNote, _avisCommentaire);
+            _messageSucces = "Merci ! Votre avis sera publié après modération.";
+            _avisCommentaire = null;
+            _avisNote = 5;
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service des avis est momentanément inaccessible.";
+        }
+        finally
+        {
+            _avisEnCours = false;
+        }
+    }
+}

@@ -1,0 +1,144 @@
+@page "/connexion"
+@rendermode InteractiveAuto
+@inject IBffBrowserClient BffBrowserClient
+@inject NavigationManager Navigation
+
+<PageTitle>Connexion — MediaLib</PageTitle>
+
+<section class="auth-page">
+    <div class="auth-card">
+        <p class="eyebrow">Votre espace</p>
+        <h1>Connexion</h1>
+        <p class="auth-card__intro">Accédez à vos emprunts et aux services réservés à votre rôle.</p>
+
+        @if (InscriptionReussie)
+        {
+            <div class="alert alert--success" role="status">
+                Votre compte a été créé. Vous pouvez maintenant vous connecter.
+            </div>
+        }
+
+        @if (_messageErreur is not null)
+        {
+            <div class="alert alert--error" role="alert">@_messageErreur</div>
+        }
+
+        <EditForm EditContext="_editContext" OnValidSubmit="ConnexionAsync" FormName="connexion">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="field">
+                <label for="connexion-email">Adresse e-mail</label>
+                <InputText id="connexion-email"
+                           type="email"
+                           autocomplete="username"
+                           @bind-Value="_model.Email"
+                           aria-describedby="connexion-email-help" />
+                <small id="connexion-email-help">Utilisez l'adresse e-mail de votre compte MediaLib.</small>
+            </div>
+
+            <div class="field">
+                <label for="connexion-motdepasse">Mot de passe</label>
+                <InputText id="connexion-motdepasse"
+                           type="password"
+                           autocomplete="current-password"
+                           @bind-Value="_model.MotDePasse" />
+            </div>
+
+            @if (_codeTotpRequis)
+            {
+                <div class="field">
+                    <label for="connexion-totp">Code d'authentification (6 chiffres)</label>
+                    <InputText id="connexion-totp"
+                               inputmode="numeric"
+                               maxlength="6"
+                               autocomplete="one-time-code"
+                               @bind-Value="_codeTotp" />
+                    <small>Saisissez le code de votre application d'authentification.</small>
+                </div>
+            }
+
+            <button class="btn btn-primary btn-lg btn--block" type="submit" disabled="@_chargement">
+                @(_chargement ? "Connexion…" : "Se connecter")
+            </button>
+        </EditForm>
+
+        <p class="auth-card__footer">
+            Pas encore de compte ? <a href="/inscription">Créer un compte</a>
+        </p>
+    </div>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "inscription")]
+    public bool InscriptionReussie { get; set; }
+
+    private readonly ConnexionFormModel _model = new();
+    private readonly EditContext _editContext;
+    private bool _chargement;
+    private bool _codeTotpRequis;
+    private string _codeTotp = string.Empty;
+    private string? _messageErreur;
+
+    public Connexion()
+    {
+        _editContext = new EditContext(_model);
+    }
+
+    private async Task ConnexionAsync()
+    {
+        _chargement = true;
+        _messageErreur = null;
+
+        try
+        {
+            var demande = _model.ToRequest() with { CodeTotp = _codeTotpRequis ? _codeTotp : null };
+            await BffBrowserClient.ConnexionAsync(demande);
+            Navigation.NavigateTo(GetReturnUrl(), forceLoad: true);
+        }
+        catch (ApiException exception)
+        {
+            if (exception.IsUnauthorized)
+            {
+                if (string.Equals(exception.Code, "code-2fa-requis", StringComparison.Ordinal)
+                    || string.Equals(exception.Code, "code-2fa-invalide", StringComparison.Ordinal))
+                {
+                    _codeTotpRequis = true;
+                    _messageErreur = exception.Detail ?? "Un code d'authentification à deux facteurs est requis.";
+                }
+                else
+                {
+                    _messageErreur = "Identifiants invalides. Vérifiez votre e-mail et votre mot de passe.";
+                }
+            }
+            else
+            {
+                ApiValidation.Apply(_editContext, exception);
+                _messageErreur = exception.Detail ?? exception.Title;
+            }
+        }
+        catch (JSException)
+        {
+            _messageErreur = "Impossible de contacter le service de connexion. Rechargez la page puis réessayez.";
+        }
+        finally
+        {
+            _chargement = false;
+        }
+    }
+
+    private string GetReturnUrl()
+    {
+        if (string.IsNullOrWhiteSpace(ReturnUrl)
+            || !ReturnUrl.StartsWith("/", StringComparison.Ordinal)
+            || ReturnUrl.StartsWith("//", StringComparison.Ordinal))
+        {
+            return "/";
+        }
+
+        return ReturnUrl;
+    }
+}

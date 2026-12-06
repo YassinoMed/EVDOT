@@ -1,0 +1,270 @@
+@page "/gestion/emprunts"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.PeutGererCatalogue)]
+@inject IEmpruntsApi EmpruntsApi
+
+<PageTitle>Suivi des emprunts — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Gestion</p>
+        <h1>Suivi des emprunts</h1>
+        <p>Repérez les retards et enregistrez les retours des ouvrages.</p>
+    </div>
+    <button class="btn btn-outline" type="button" @onclick="ChargerAsync" disabled="@_loading">
+        Actualiser
+    </button>
+</section>
+
+@if (_messageSucces is not null)
+{
+    <div class="alert alert--success" role="status" aria-live="polite">@_messageSucces</div>
+}
+@if (_erreur is not null)
+{
+    <div class="alert alert--error" role="alert">@_erreur</div>
+}
+
+<section class="filter-panel filter-panel--inline" aria-labelledby="filtre-emprunts-title">
+    <div>
+        <h2 id="filtre-emprunts-title" class="filter-panel__title">Filtrer les emprunts</h2>
+        <fieldset class="filter-options">
+            <legend class="visually-hidden">Période de suivi</legend>
+            <label class="filter-option">
+                <input type="radio"
+                       name="filtre-emprunts"
+                       value="tous"
+                       checked="@(!_uniquementEnRetard)"
+                       @onchange="() => ChangerFiltreAsync(false)" />
+                <span>Tous les emprunts</span>
+            </label>
+            <label class="filter-option">
+                <input type="radio"
+                       name="filtre-emprunts"
+                       value="retards"
+                       checked="@_uniquementEnRetard"
+                       @onchange="() => ChangerFiltreAsync(true)" />
+                <span>En retard uniquement</span>
+            </label>
+        </fieldset>
+    </div>
+</section>
+
+@if (_loading)
+{
+    <div class="page-loading" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Chargement des emprunts…</span>
+    </div>
+    <Skeleton Count="4" />
+}
+else if (_erreur is not null)
+{
+    <section class="state-panel state-panel--error" role="alert">
+        <h2>Les emprunts n'ont pas pu être chargés</h2>
+        <p>@_erreur</p>
+        <button class="btn btn-primary" type="button" @onclick="ChargerAsync">Réessayer</button>
+    </section>
+}
+else if (_emprunts.Count == 0)
+{
+    <section class="state-panel">
+        <h2>@(_uniquementEnRetard ? "Aucun emprunt en retard" : "Aucun emprunt à suivre")</h2>
+        <p>
+            @(_uniquementEnRetard
+                ? "Tous les emprunts sont dans les délais."
+                : "Les emprunts enregistrés apparaîtront ici.")
+        </p>
+        @if (_uniquementEnRetard)
+        {
+            <button class="btn btn-outline" type="button" @onclick="() => ChangerFiltreAsync(false)">
+                Voir tous les emprunts
+            </button>
+        }
+    </section>
+}
+else
+{
+    <div class="result-summary" role="status" aria-live="polite">
+        <strong>@_total</strong> emprunt(s) — page @_page sur @Math.Max(1, (int)Math.Ceiling(_total / (double)TaillePage))
+        @if (!_uniquementEnRetard && _nombreEnRetard > 0)
+        {
+            <span class="result-summary__warning">· @_nombreEnRetard en retard sur cette page</span>
+        }
+    </div>
+
+    <div class="table-wrap">
+        <table class="data-table data-table--loans">
+            <caption class="visually-hidden">Emprunts actuellement enregistrés</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Livre</th>
+                    <th scope="col">Membre</th>
+                    <th scope="col">Emprunt</th>
+                    <th scope="col">Retour prévu</th>
+                    <th scope="col">Statut</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var emprunt in _emprunts)
+                {
+                    <tr class="@(emprunt.EnRetard ? "table-row--late" : string.Empty)">
+                        <td>
+                            <strong>@emprunt.LivreTitre</strong>
+                            <small>@emprunt.LivreAuteur</small>
+                        </td>
+                        <td>
+                            <strong>@emprunt.UtilisateurNomComplet</strong>
+                            <small>@emprunt.UtilisateurEmail</small>
+                        </td>
+                        <td>@emprunt.DateEmprunt.ToLocalTime().ToString("d MMM yyyy", Culture)</td>
+                        <td>@emprunt.DateRetourPrevue.ToLocalTime().ToString("d MMM yyyy", Culture)</td>
+                        <td>
+                            @if (emprunt.DateRetourEffective is not null)
+                            {
+                                <span class="status-badge status-badge--returned">Rendu</span>
+                            }
+                            else if (emprunt.EnRetard)
+                            {
+                                <span class="status-badge status-badge--late">En retard</span>
+                            }
+                            else
+                            {
+                                <span class="status-badge status-badge--active">En cours</span>
+                            }
+                        </td>
+                        <td class="table-actions">
+                            @if (emprunt.DateRetourEffective is null)
+                            {
+                                <button class="btn btn-sm btn-primary"
+                                        type="button"
+                                        disabled="@(_retourEnCoursId == emprunt.Id)"
+                                        @onclick="() => EnregistrerRetourAsync(emprunt)">
+                                    @(_retourEnCoursId == emprunt.Id ? "Retour…" : "Enregistrer le retour")
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="muted-text">Terminé</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <nav class="pagination" aria-label="Pagination des emprunts">
+        <button class="btn btn-sm btn-outline"
+                type="button"
+                disabled="@(_page <= 1 || _loading)"
+                @onclick="() => ChangerPageAsync(_page - 1)">
+            Précédent
+        </button>
+        <span aria-current="page">Page @_page / @Math.Max(1, (int)Math.Ceiling(_total / (double)TaillePage))</span>
+        <button class="btn btn-sm btn-outline"
+                type="button"
+                disabled="@(_page * TaillePage >= _total || _loading)"
+                @onclick="() => ChangerPageAsync(_page + 1)">
+            Suivant
+        </button>
+        <a class="btn btn-sm btn-outline" href="/api/rapports/emprunts.pdf@( _uniquementEnRetard ? "?enRetard=true" : string.Empty)">
+            Export PDF
+        </a>
+    </nav>
+}
+
+@code {
+    private const int TaillePage = 20;
+
+    private readonly List<EmpruntAdminDto> _emprunts = [];
+    private bool _uniquementEnRetard;
+    private bool _loading = true;
+    private int? _retourEnCoursId;
+    private int _page = 1;
+    private int _total;
+    private int _nombreEnRetard;
+    private string? _erreur;
+    private string? _messageSucces;
+
+    private static readonly System.Globalization.CultureInfo Culture =
+        System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _loading = true;
+        _erreur = null;
+
+        try
+        {
+            var page = await EmpruntsApi.ListerAsync(_uniquementEnRetard, _page, TaillePage);
+            _emprunts.Clear();
+            _emprunts.AddRange(page.Items);
+            _total = page.Total;
+            _nombreEnRetard = _emprunts.Count(emprunt => emprunt.EnRetard);
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service des emprunts est momentanément inaccessible.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ChangerPageAsync(int page)
+    {
+        _page = page;
+        await ChargerAsync();
+    }
+
+    private async Task ChangerFiltreAsync(bool uniquementEnRetard)
+    {
+        if (_uniquementEnRetard == uniquementEnRetard)
+        {
+            return;
+        }
+
+        _uniquementEnRetard = uniquementEnRetard;
+        _page = 1;
+        _messageSucces = null;
+        await ChargerAsync();
+    }
+
+    private async Task EnregistrerRetourAsync(EmpruntAdminDto emprunt)
+    {
+        _retourEnCoursId = emprunt.Id;
+        _erreur = null;
+        _messageSucces = null;
+
+        try
+        {
+            await EmpruntsApi.RetournerAsync(emprunt.Id);
+            _messageSucces = $"Le retour de « {emprunt.LivreTitre} » a été enregistré.";
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service des emprunts est momentanément inaccessible.";
+        }
+        finally
+        {
+            _retourEnCoursId = null;
+        }
+    }
+}

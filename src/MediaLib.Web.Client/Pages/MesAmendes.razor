@@ -1,0 +1,152 @@
+@page "/amendes"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.PeutEmprunter)]
+@inject IAmendesApi AmendesApi
+
+<PageTitle>Mes amendes — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Votre espace</p>
+        <h1>Mes amendes</h1>
+        <p>Retards facturés 0,50 € par jour commencé, plafonnés à 15 €.</p>
+    </div>
+    <button class="btn btn-outline" type="button" @onclick="ChargerAsync" disabled="@_loading">
+        Actualiser
+    </button>
+</section>
+
+@if (_messageSucces is not null)
+{
+    <div class="alert alert--success" role="status" aria-live="polite">@_messageSucces</div>
+}
+@if (_erreur is not null)
+{
+    <section class="state-panel state-panel--error" role="alert">
+        <h2>Amendes indisponibles</h2>
+        <p>@_erreur</p>
+        <button class="btn btn-primary" type="button" @onclick="ChargerAsync">Réessayer</button>
+    </section>
+}
+else if (_loading)
+{
+    <div class="page-loading" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Chargement de vos amendes…</span>
+    </div>
+    <Skeleton Count="2" />
+}
+else if (_amendes.Count == 0)
+{
+    <section class="state-panel">
+        <h2>Aucune amende</h2>
+        <p>Votre compte est à jour. Merci de rendre vos livres à temps !</p>
+    </section>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="data-table">
+            <caption class="visually-hidden">Historique de mes amendes</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Livre</th>
+                    <th scope="col">Montant</th>
+                    <th scope="col">Motif</th>
+                    <th scope="col">Statut</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var amende in _amendes)
+                {
+                    <tr>
+                        <td><strong>@amende.LivreTitre</strong></td>
+                        <td>@amende.Montant.ToString("0.00", Culture) €</td>
+                        <td>@amende.Motif</td>
+                        <td>
+                            <span class="status-badge @(amende.Statut == "Impayee" ? "status-badge--late" : "status-badge--returned")">
+                                @(amende.Statut == "Impayee" ? "Impayée" : amende.Statut == "Payee" ? "Payée" : "Annulée")
+                            </span>
+                        </td>
+                        <td class="table-actions">
+                            @if (amende.Statut == "Impayee")
+                            {
+                                <button class="btn btn-sm btn-primary"
+                                        type="button"
+                                        disabled="@(_paiementEnCoursId == amende.Id)"
+                                        @onclick="() => PayerAsync(amende)">
+                                    @(_paiementEnCoursId == amende.Id ? "Paiement…" : "Payer")
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private readonly List<AmendeDto> _amendes = [];
+    private int? _paiementEnCoursId;
+    private bool _loading = true;
+    private string? _erreur;
+    private string? _messageSucces;
+
+    private static readonly System.Globalization.CultureInfo Culture =
+        System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    protected override async Task OnInitializedAsync() => await ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        _loading = true;
+        _erreur = null;
+
+        try
+        {
+            var amendes = await AmendesApi.MesAmendesAsync();
+            _amendes.Clear();
+            _amendes.AddRange(amendes);
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service des amendes est momentanément inaccessible.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task PayerAsync(AmendeDto amende)
+    {
+        _paiementEnCoursId = amende.Id;
+        _messageSucces = null;
+        _erreur = null;
+
+        try
+        {
+            await AmendesApi.PayerAsync(amende.Id);
+            _messageSucces = $"L'amende de {amende.Montant:0.00} € a été réglée. Merci !";
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service des amendes est momentanément inaccessible.";
+        }
+        finally
+        {
+            _paiementEnCoursId = null;
+        }
+    }
+}

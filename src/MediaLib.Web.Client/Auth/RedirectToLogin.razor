@@ -1,0 +1,28 @@
+@inject NavigationManager Navigation
+
+@code {
+    [Parameter]
+    public string? ReturnUrl { get; set; }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        var target = string.IsNullOrWhiteSpace(ReturnUrl)
+            ? "/"
+            : ReturnUrl;
+
+        if (!target.StartsWith("/", StringComparison.Ordinal)
+            || target.StartsWith("//", StringComparison.Ordinal))
+        {
+            target = "/";
+        }
+
+        Navigation.NavigateTo(
+            $"/connexion?returnUrl={Uri.EscapeDataString(target)}",
+            forceLoad: false);
+    }
+}

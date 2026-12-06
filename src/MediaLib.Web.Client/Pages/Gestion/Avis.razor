@@ -1,0 +1,204 @@
+@page "/gestion/avis"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.PeutGererCatalogue)]
+@inject IAvisApi AvisApi
+
+<PageTitle>Modération des avis — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Gestion</p>
+        <h1>Modération des avis</h1>
+        <p>Approuvez ou refusez les avis déposés par les membres.</p>
+    </div>
+    <fieldset class="filter-options" aria-label="Filtre de modération">
+        <label class="filter-option">
+            <input type="radio" name="filtre-avis" checked="@(_statut == "EnAttente")" @onclick='() => ChangerStatutAsync("EnAttente")' />
+            <span>En attente</span>
+        </label>
+        <label class="filter-option">
+            <input type="radio" name="filtre-avis" checked="@(_statut == "Approuve")" @onclick='() => ChangerStatutAsync("Approuve")' />
+            <span>Approuvés</span>
+        </label>
+        <label class="filter-option">
+            <input type="radio" name="filtre-avis" checked="@(_statut == "Refuse")" @onclick='() => ChangerStatutAsync("Refuse")' />
+            <span>Refusés</span>
+        </label>
+    </fieldset>
+</section>
+
+@if (_messageSucces is not null)
+{
+    <div class="alert alert--success" role="status" aria-live="polite">@_messageSucces</div>
+}
+@if (_erreur is not null)
+{
+    <div class="alert alert--error" role="alert">@_erreur</div>
+}
+
+@if (_loading)
+{
+    <div class="page-loading" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Chargement des avis…</span>
+    </div>
+    <Skeleton Count="3" />
+}
+else if (_avis.Count == 0)
+{
+    <section class="state-panel">
+        <h2>Aucun avis dans cette file</h2>
+        <p>Les nouveaux avis soumis par les membres apparaîtront ici.</p>
+    </section>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="data-table">
+            <caption class="visually-hidden">Avis soumis à modération</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Livre</th>
+                    <th scope="col">Membre</th>
+                    <th scope="col">Note</th>
+                    <th scope="col">Commentaire</th>
+                    <th scope="col">Statut</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var avis in _avis)
+                {
+                    <tr>
+                        <td><strong>@avis.LivreTitre</strong></td>
+                        <td>@avis.UtilisateurNomComplet</td>
+                        <td aria-label="@($"Note {avis.Note} sur 5")">@avis.Note / 5</td>
+                        <td>@avis.Commentaire</td>
+                        <td>@LibelleStatut(avis.Statut)</td>
+                        <td class="table-actions">
+                            @if (avis.Statut == "EnAttente")
+                            {
+                                <button class="btn btn-sm btn-primary"
+                                        type="button"
+                                        disabled="@(_actionEnCoursId == avis.Id)"
+                                        @onclick="() => ApprouverAsync(avis)">
+                                    Approuver
+                                </button>
+                                <button class="btn btn-sm btn-danger"
+                                        type="button"
+                                        disabled="@(_actionEnCoursId == avis.Id)"
+                                        @onclick="() => RefuserAsync(avis)">
+                                    Refuser
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private const int TaillePage = 20;
+
+    private readonly List<AvisDto> _avis = [];
+    private string _statut = "EnAttente";
+    private int _page = 1;
+    private int _total;
+    private int? _actionEnCoursId;
+    private bool _loading = true;
+    private string? _erreur;
+    private string? _messageSucces;
+
+    protected override async Task OnInitializedAsync() => await ChargerAsync();
+
+    private async Task ChangerStatutAsync(string statut)
+    {
+        _statut = statut;
+        _page = 1;
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _loading = true;
+        _erreur = null;
+
+        try
+        {
+            var page = await AvisApi.RechercherAsync(_statut, _page, TaillePage);
+            _avis.Clear();
+            _avis.AddRange(page.Items);
+            _total = page.Total;
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service de modération est momentanément inaccessible.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ApprouverAsync(AvisDto avis)
+    {
+        _actionEnCoursId = avis.Id;
+        _messageSucces = null;
+        try
+        {
+            await AvisApi.ApprouverAsync(avis.Id);
+            _messageSucces = $"Avis n°{avis.Id} publié.";
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service de modération est momentanément inaccessible.";
+        }
+        finally
+        {
+            _actionEnCoursId = null;
+        }
+    }
+
+    private async Task RefuserAsync(AvisDto avis)
+    {
+        _actionEnCoursId = avis.Id;
+        _messageSucces = null;
+        try
+        {
+            await AvisApi.RefuserAsync(avis.Id);
+            _messageSucces = $"Avis n°{avis.Id} refusé.";
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service de modération est momentanément inaccessible.";
+        }
+        finally
+        {
+            _actionEnCoursId = null;
+        }
+    }
+
+    private static string LibelleStatut(string statut) => statut switch
+    {
+        "EnAttente" => "En attente",
+        "Approuve" => "Approuvé",
+        "Refuse" => "Refusé",
+        _ => statut,
+    };
+}

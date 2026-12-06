@@ -1,21 +1,24 @@
 @inherits LayoutComponentBase
 
+<a class="skip-link" href="#main-content">Aller au contenu principal</a>
+
 <div class="layout">
-    <aside class="sidebar">
-        <div class="brand">
-            <a href="/" class="brand-link">MediaLib</a>
-        </div>
-        <NavMenu />
-    </aside>
+    <NavMenu />
 
     <div class="main">
         <header class="topbar">
-            <div class="user-area">
-                <a href="/connexion" class="btn btn-primary btn-sm">Connexion</a>
+            <div class="topbar__context">
+                <span class="topbar__eyebrow">Médiathèque collective</span>
+                <span class="topbar__title">Votre espace de lecture</span>
+            </div>
+            <div class="topbar__actions">
+                <NotificationBell />
+                <ThemeToggle />
+                <UserMenu />
             </div>
         </header>
 
-        <main class="content">
+        <main id="main-content" class="content" tabindex="-1">
             @Body
         </main>
     </div>

@@ -1,0 +1,56 @@
+@rendermode InteractiveAuto
+@implements IDisposable
+@inject INotificationsApi NotificationsApi
+@inject NavigationManager Navigation
+
+<AuthorizeView>
+    <Authorized>
+        <a class="notification-bell"
+           href="/notifications"
+           aria-label="@BellLabel">
+            <span aria-hidden="true">🔔</span>
+            @if (_nonLues > 0)
+            {
+                <span class="notification-bell__badge" aria-hidden="true">@_nonLues</span>
+            }
+        </a>
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    private int _nonLues;
+
+    private string BellLabel => _nonLues > 0
+        ? $"Notifications : {_nonLues} non lue(s)"
+        : "Notifications";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += SurNavigation;
+        await ChargerAsync();
+    }
+
+    private void SurNavigation(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+    {
+        _ = ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            var compte = await NotificationsApi.CompterAsync();
+            _nonLues = compte.NonLues;
+            StateHasChanged();
+        }
+        catch (Exception exception) when (exception is ApiException or HttpRequestException)
+        {
+            // La cloche reste silencieuse si le service est indisponible.
+        }
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= SurNavigation;
+    }
+}

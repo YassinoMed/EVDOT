@@ -1,0 +1,276 @@
+@page "/gestion/inventaire"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.PeutGererCatalogue)]
+@inject ILivresApi LivresApi
+@inject IExemplairesApi ExemplairesApi
+
+<PageTitle>Inventaire physique — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Gestion</p>
+        <h1>Inventaire physique</h1>
+        <p>Gérez les exemplaires par code-barres et leur emplacement en rayon.</p>
+    </div>
+</section>
+
+<section class="filter-panel filter-panel--inline" aria-labelledby="inventaire-livre-title">
+    <div>
+        <h2 id="inventaire-livre-title" class="filter-panel__title">Choisir un livre</h2>
+        <div class="field">
+            <label for="inventaire-livre">Livre</label>
+            <select id="inventaire-livre" @bind="_livreSelectionneId" @bind:after="ChargerExemplairesAsync">
+                <option value="0">— Sélectionner un livre —</option>
+                @foreach (var livre in _livres)
+                {
+                    <option value="@livre.Id">@livre.Titre (@livre.NombreDisponibles/@livre.NombreExemplaires dispo.)</option>
+                }
+            </select>
+        </div>
+    </div>
+</section>
+
+@if (_erreur is not null)
+{
+    <div class="alert alert--error" role="alert">@_erreur</div>
+}
+@if (_messageSucces is not null)
+{
+    <div class="alert alert--success" role="status" aria-live="polite">@_messageSucces</div>
+}
+
+@if (_livreSelectionneId > 0)
+{
+    <section class="management-form" aria-labelledby="ajout-exemplaire-title">
+        <div class="section-heading section-heading--compact">
+            <h2 id="ajout-exemplaire-title">Ajouter un exemplaire</h2>
+        </div>
+        <div class="filter-panel filter-panel--inline">
+            <div class="field">
+                <label for="code-barres">Code-barres</label>
+                <input id="code-barres" type="text" @bind="_codeBarres" maxlength="64" />
+            </div>
+            <div class="field">
+                <label for="emplacement">Emplacement</label>
+                <input id="emplacement" type="text" @bind="_emplacement" maxlength="200" />
+            </div>
+            <button class="btn btn-primary" type="button" @onclick="AjouterExemplaireAsync" disabled="@(_actionEnCours)">
+                Ajouter (stock +1)
+            </button>
+        </div>
+    </section>
+
+    @if (_loading)
+    {
+        <div class="page-loading" role="status" aria-live="polite">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>Chargement de l'inventaire…</span>
+        </div>
+        <Skeleton Count="3" />
+    }
+    else if (_exemplaires.Count == 0)
+    {
+        <section class="state-panel">
+            <h2>Aucun exemplaire enregistré</h2>
+            <p>Ce livre suit un stock agrégé. Ajoutez des exemplaires pour un suivi physique.</p>
+        </section>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data-table">
+                <caption class="visually-hidden">Exemplaires du livre sélectionné</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Code-barres</th>
+                        <th scope="col">État</th>
+                        <th scope="col">Emplacement</th>
+                        <th scope="col">Acquisition</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var exemplaire in _exemplaires)
+                    {
+                        <tr>
+                            <td><code>@exemplaire.CodeBarres</code></td>
+                            <td>
+                                <select aria-label="État de l'exemplaire"
+                                        value="@exemplaire.Etat"
+                                        @onchange="args => ChangerEtatAsync(exemplaire, args.Value?.ToString())">
+                                    <option value="Disponible">Disponible</option>
+                                    <option value="Reserve">Réservé</option>
+                                    <option value="Perdu">Perdu</option>
+                                    <option value="Retire">Retiré</option>
+                                </select>
+                            </td>
+                            <td>@(exemplaire.Emplacement ?? "—")</td>
+                            <td>@exemplaire.DateAcquisition.ToLocalTime().ToString("d MMM yyyy", Culture)</td>
+                            <td class="table-actions">
+                                <button class="btn btn-sm btn-danger"
+                                        type="button"
+                                        disabled="@(_actionEnCours)"
+                                        @onclick="() => SupprimerExemplaireAsync(exemplaire)">
+                                    Supprimer
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    private const int LimiteCatalogue = 100;
+
+    private readonly List<LivreResume> _livres = [];
+    private readonly List<ExemplaireDto> _exemplaires = [];
+    private int _livreSelectionneId;
+    private string _codeBarres = string.Empty;
+    private string _emplacement = string.Empty;
+    private bool _loading;
+    private bool _actionEnCours;
+    private string? _erreur;
+    private string? _messageSucces;
+
+    private static readonly System.Globalization.CultureInfo Culture =
+        System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var page = await LivresApi.RechercherAsync(new LivreFiltre(Taille: LimiteCatalogue));
+            _livres.AddRange(page.Items);
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le catalogue est momentanément inaccessible.";
+        }
+    }
+
+    private async Task ChargerExemplairesAsync()
+    {
+        if (_livreSelectionneId <= 0)
+        {
+            _exemplaires.Clear();
+            return;
+        }
+
+        _loading = true;
+        _erreur = null;
+        _messageSucces = null;
+
+        try
+        {
+            var exemplaires = await ExemplairesApi.ParLivreAsync(_livreSelectionneId);
+            _exemplaires.Clear();
+            _exemplaires.AddRange(exemplaires);
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service d'inventaire est momentanément inaccessible.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task AjouterExemplaireAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_codeBarres))
+        {
+            _erreur = "Le code-barres est requis.";
+            return;
+        }
+
+        _actionEnCours = true;
+        _erreur = null;
+        _messageSucces = null;
+
+        try
+        {
+            await ExemplairesApi.CreerAsync(_livreSelectionneId, _codeBarres.Trim(), _emplacement);
+            _messageSucces = $"Exemplaire « {_codeBarres.Trim()} » ajouté.";
+            _codeBarres = string.Empty;
+            _emplacement = string.Empty;
+            await ChargerExemplairesAsync();
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service d'inventaire est momentanément inaccessible.";
+        }
+        finally
+        {
+            _actionEnCours = false;
+        }
+    }
+
+    private async Task ChangerEtatAsync(ExemplaireDto exemplaire, string? etat)
+    {
+        if (string.IsNullOrWhiteSpace(etat))
+        {
+            return;
+        }
+
+        _actionEnCours = true;
+        _erreur = null;
+        try
+        {
+            await ExemplairesApi.ModifierAsync(_livreSelectionneId, exemplaire.Id, etat, exemplaire.Emplacement);
+            await ChargerExemplairesAsync();
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+            await ChargerExemplairesAsync();
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service d'inventaire est momentanément inaccessible.";
+        }
+        finally
+        {
+            _actionEnCours = false;
+        }
+    }
+
+    private async Task SupprimerExemplaireAsync(ExemplaireDto exemplaire)
+    {
+        _actionEnCours = true;
+        _erreur = null;
+        try
+        {
+            await ExemplairesApi.SupprimerAsync(_livreSelectionneId, exemplaire.Id);
+            _messageSucces = $"Exemplaire « {exemplaire.CodeBarres} » retiré.";
+            await ChargerExemplairesAsync();
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service d'inventaire est momentanément inaccessible.";
+        }
+        finally
+        {
+            _actionEnCours = false;
+        }
+    }
+}

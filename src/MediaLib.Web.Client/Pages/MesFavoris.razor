@@ -1,0 +1,126 @@
+@page "/favoris"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.PeutEmprunter)]
+@inject IFavorisApi FavorisApi
+
+<PageTitle>Mes favoris — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Votre espace</p>
+        <h1>Mes favoris</h1>
+        <p>Vos livres gardés sous le coude, prêts à être empruntés.</p>
+    </div>
+    <button class="btn btn-outline" type="button" @onclick="ChargerAsync" disabled="@_loading">
+        Actualiser
+    </button>
+</section>
+
+@if (_erreur is not null)
+{
+    <section class="state-panel state-panel--error" role="alert">
+        <h2>Favoris indisponibles</h2>
+        <p>@_erreur</p>
+        <button class="btn btn-primary" type="button" @onclick="ChargerAsync">Réessayer</button>
+    </section>
+}
+else if (_loading)
+{
+    <div class="page-loading" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Chargement de vos favoris…</span>
+    </div>
+    <Skeleton Count="3" />
+}
+else if (_favoris.Count == 0)
+{
+    <section class="state-panel">
+        <h2>Aucun favori</h2>
+        <p>Ajoutez des livres depuis leur fiche détaillée pour les retrouver ici.</p>
+        <a class="btn btn-primary" href="/catalogue">Explorer le catalogue</a>
+    </section>
+}
+else
+{
+    <div class="book-grid" role="list">
+        @foreach (var favori in _favoris)
+        {
+            <article class="book-card" role="listitem">
+                <a href="@($"/livres/{favori.LivreId}")" class="book-card__link">
+                    <h2>@favori.Titre</h2>
+                    <p>@favori.AuteurNomComplet</p>
+                    <p class="book-card__meta">
+                        <span>@favori.CategorieLibelle</span>
+                        <span class="@(favori.NombreDisponibles > 0 ? "ok" : "ko")">
+                            @(favori.NombreDisponibles > 0 ? $"{favori.NombreDisponibles} disponible(s)" : "Indisponible")
+                        </span>
+                    </p>
+                </a>
+                <div class="book-card__actions">
+                    <button class="btn btn-sm btn-outline"
+                            type="button"
+                            disabled="@(_retraitEnCoursId == favori.LivreId)"
+                            @onclick="() => RetirerAsync(favori)">
+                        Retirer des favoris
+                    </button>
+                </div>
+            </article>
+        }
+    </div>
+}
+
+@code {
+    private readonly List<FavoriDto> _favoris = [];
+    private int? _retraitEnCoursId;
+    private bool _loading = true;
+    private string? _erreur;
+
+    protected override async Task OnInitializedAsync() => await ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        _loading = true;
+        _erreur = null;
+
+        try
+        {
+            var favoris = await FavorisApi.MesFavorisAsync();
+            _favoris.Clear();
+            _favoris.AddRange(favoris);
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service des favoris est momentanément inaccessible.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task RetirerAsync(FavoriDto favori)
+    {
+        _retraitEnCoursId = favori.LivreId;
+        try
+        {
+            await FavorisApi.SupprimerAsync(favori.LivreId);
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service des favoris est momentanément inaccessible.";
+        }
+        finally
+        {
+            _retraitEnCoursId = null;
+        }
+    }
+}

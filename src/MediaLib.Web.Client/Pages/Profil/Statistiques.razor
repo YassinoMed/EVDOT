@@ -1,0 +1,113 @@
+@page "/profil/statistiques"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.PeutEmprunter)]
+@inject IStatistiquesApi StatistiquesApi
+
+<PageTitle>Mes statistiques — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Votre espace</p>
+        <h1>Mes statistiques de lecture</h1>
+        <p>Votre activité des 12 derniers mois, en un coup d'œil.</p>
+    </div>
+    <button class="btn btn-outline" type="button" @onclick="ChargerAsync" disabled="@_loading">
+        Actualiser
+    </button>
+</section>
+
+@if (_erreur is not null)
+{
+    <section class="state-panel state-panel--error" role="alert">
+        <h2>Statistiques indisponibles</h2>
+        <p>@_erreur</p>
+        <button class="btn btn-primary" type="button" @onclick="ChargerAsync">Réessayer</button>
+    </section>
+}
+else if (_loading || _stats is null)
+{
+    <div class="page-loading" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Calcul de vos statistiques…</span>
+    </div>
+    <Skeleton Count="3" />
+}
+else
+{
+    <div class="stat-grid" role="list">
+        <div class="stat-card" role="listitem"><span class="stat-card__value">@_stats.EmpruntsTotal</span><span class="stat-card__label">Emprunts</span></div>
+        <div class="stat-card" role="listitem"><span class="stat-card__value">@_stats.EmpruntsEnCours</span><span class="stat-card__label">En cours</span></div>
+        <div class="stat-card" role="listitem"><span class="stat-card__value">@_stats.EmpruntsEnRetard</span><span class="stat-card__label">En retard</span></div>
+        <div class="stat-card" role="listitem"><span class="stat-card__value">@_stats.EmpruntsRendus</span><span class="stat-card__label">Rendus</span></div>
+        <div class="stat-card" role="listitem"><span class="stat-card__value">@_stats.ReservationsActives</span><span class="stat-card__label">Réservations</span></div>
+        <div class="stat-card" role="listitem"><span class="stat-card__value">@_stats.Favoris</span><span class="stat-card__label">Favoris</span></div>
+        <div class="stat-card" role="listitem"><span class="stat-card__value">@_stats.AvisPublies</span><span class="stat-card__label">Avis publiés</span></div>
+        <div class="stat-card" role="listitem">
+            <span class="stat-card__value">@_stats.AmendesImpayees.ToString("0.00", Culture) €</span>
+            <span class="stat-card__label">Amendes impayées</span>
+        </div>
+    </div>
+
+    <section class="dashboard-section">
+        <h2>Goûts de lecture</h2>
+        <p>
+            Catégorie favorite : <strong>@(_stats.CategorieFavorite ?? "à découvrir")</strong> ·
+            Auteur favori : <strong>@(_stats.AuteurFavori ?? "à découvrir")</strong>
+        </p>
+    </section>
+
+    <section class="dashboard-section">
+        <h2>Emprunts par mois</h2>
+        <div class="bar-chart" role="img" aria-label="Nombre d'emprunts par mois sur 12 mois">
+            @foreach (var point in _stats.ActiviteMensuelle)
+            {
+                var hauteur = _maxMensuel == 0 ? 0 : (int)Math.Round(point.Emprunts * 100.0 / _maxMensuel);
+                <div class="bar-chart__item">
+                    <div class="bar-chart__bar" style="height:@(Math.Max(4, hauteur))px" title="@point.Emprunts emprunt(s)"></div>
+                    <span class="bar-chart__label">@point.Mois[5..]</span>
+                    <span class="bar-chart__value">@point.Emprunts</span>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    private const int MoisAffiches = 12;
+
+    private StatistiquesMembreDto? _stats;
+    private bool _loading = true;
+    private string? _erreur;
+
+    private static readonly System.Globalization.CultureInfo Culture =
+        System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    private double _maxMensuel => _stats?.ActiviteMensuelle.Count > 0
+        ? _stats.ActiviteMensuelle.Max(point => point.Emprunts)
+        : 0;
+
+    protected override async Task OnInitializedAsync() => await ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        _loading = true;
+        _erreur = null;
+
+        try
+        {
+            _stats = await StatistiquesApi.MesStatistiquesAsync();
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service des statistiques est momentanément inaccessible.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}
