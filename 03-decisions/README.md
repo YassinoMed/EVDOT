@@ -12,5 +12,7 @@ Un ADR est **immuable** une fois accepté : on le remplace, on ne le réécrit p
 | 0006 | Blazor Web App en rendu Auto | Accepté |
 | 0007 | Base de données et stratégie de tests d'intégration | Accepté |
 | 0008 | Validation : DataAnnotations natives (+ FluentValidation si règles complexes) | Accepté |
-| 0009 | Suppression et historique des emprunts | Proposé |
-| 0010 | Désactivation de compte | Proposé |
+| 0009 | Suppression et historique des emprunts | Accepté |
+| 0010 | Désactivation de compte | Accepté |
+| 0011 | Bootstrap EF Core par provider | Accepté |
+| 0012 | Fonctionnalités étendues (réservations, amendes, 2FA, audit, FTS5…) | Accepté |
