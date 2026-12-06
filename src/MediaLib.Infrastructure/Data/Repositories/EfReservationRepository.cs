@@ -22,10 +22,11 @@ public sealed class EfReservationRepository : IReservationRepository
             .ToListAsync(ct);
 
     public Task<List<Reservation>> ParLivreAsync(int livreId, CancellationToken ct = default) =>
+        // L'ordre de file d'attente est l'ordre d'insertion : Id croissant (ordre valable sur tous les fournisseurs).
         _db.Reservations
             .AsNoTracking()
             .Where(reservation => reservation.LivreId == livreId)
-            .OrderBy(reservation => reservation.DateCreation)
+            .OrderBy(reservation => reservation.Id)
             .ToListAsync(ct);
 
     public Task<List<Reservation>> ListeAsync(CancellationToken ct = default) =>
@@ -68,7 +69,7 @@ public sealed class EfReservationRepository : IReservationRepository
             .Where(reservation =>
                 reservation.LivreId == livreId
                 && reservation.Statut == StatutReservation.EnAttente)
-            .OrderBy(reservation => reservation.DateCreation)
+            .OrderBy(reservation => reservation.Id)
             .FirstOrDefaultAsync(ct);
 
     public Task AjouterAsync(Reservation reservation, CancellationToken ct = default)

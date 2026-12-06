@@ -48,8 +48,7 @@ public sealed class EfJournalAuditRepository : IJournalAuditRepository
 
         var total = await requete.CountAsync(ct).ConfigureAwait(false);
         var items = await requete
-            .OrderByDescending(entree => entree.Date)
-            .ThenByDescending(entree => entree.Id)
+            .OrderByDescending(entree => entree.Id)
             .Skip((filtre.Page - 1) * filtre.Taille)
             .Take(filtre.Taille)
             .ToListAsync(ct)

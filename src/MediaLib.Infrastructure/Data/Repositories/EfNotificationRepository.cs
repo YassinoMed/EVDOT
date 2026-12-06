@@ -29,7 +29,7 @@ public sealed class EfNotificationRepository : INotificationRepository
         }
 
         return await requete
-            .OrderByDescending(notification => notification.DateCreation)
+            .OrderByDescending(notification => notification.Id)
             .Take(limite)
             .ToListAsync(ct)
             .ConfigureAwait(false);

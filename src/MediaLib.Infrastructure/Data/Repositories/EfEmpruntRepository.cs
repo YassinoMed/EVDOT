@@ -82,12 +82,27 @@ public sealed class EfEmpruntRepository : IEmpruntRepository
             requete = requete.Where(e => e.DateRetourEffective == null);
         }
 
-        var total = await requete.CountAsync(ct);
+        if (_db.Database.IsSqlite())
+        {
+            // SQLite ne traduit pas ORDER BY sur DateTimeOffset : tri et pagination en mémoire.
+            var liste = await requete.ToListAsync(ct).ConfigureAwait(false);
+            var triee = liste
+                .OrderBy(e => e.DateRetourPrevue)
+                .ThenBy(e => e.Id)
+                .ToList();
+            return (
+                triee.Skip((page - 1) * taille).Take(taille).ToList(),
+                triee.Count);
+        }
+
+        var total = await requete.CountAsync(ct).ConfigureAwait(false);
         var items = await requete
             .OrderBy(e => e.DateRetourPrevue)
+            .ThenBy(e => e.Id)
             .Skip((page - 1) * taille)
             .Take(taille)
-            .ToListAsync(ct);
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
 
         return (items, total);
     }

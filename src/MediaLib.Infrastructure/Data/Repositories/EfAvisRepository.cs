@@ -49,7 +49,7 @@ public sealed class EfAvisRepository : IAvisRepository
         var total = await requete.CountAsync(ct).ConfigureAwait(false);
         var items = await requete
             .OrderBy(avis => avis.Statut)
-            .ThenByDescending(avis => avis.DateCreation)
+            .ThenByDescending(avis => avis.Id)
             .Skip((page - 1) * taille)
             .Take(taille)
             .ToListAsync(ct)

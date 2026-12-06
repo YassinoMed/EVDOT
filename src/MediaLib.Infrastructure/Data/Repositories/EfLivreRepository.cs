@@ -15,7 +15,10 @@ public sealed class EfLivreRepository : ILivreRepository
         _db.Livres.FirstOrDefaultAsync(livre => livre.Id == id, ct);
 
     public Task<Livre?> TrouverParIsbnAsync(string isbn, CancellationToken ct = default) =>
-        _db.Livres.FirstOrDefaultAsync(livre => livre.Isbn.Valeur == isbn, ct);
+        // Comparaison sur le value object entier : traduisible grâce au convertisseur Isbn -> string.
+        _db.Livres.FirstOrDefaultAsync(
+            livre => livre.Isbn == Domain.ValueObjects.Isbn.FromValue(isbn),
+            ct);
 
     public Task<List<Livre>> ListeAsync(CancellationToken ct = default) =>
         _db.Livres.AsNoTracking().ToListAsync(ct);
