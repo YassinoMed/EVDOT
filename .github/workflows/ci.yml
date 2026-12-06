@@ -1,0 +1,59 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  Jwt__Key: ci-only-key-with-at-least-thirty-two-random-bytes-0123456789
+  ConnectionStrings__MediaLibDb: Server=localhost,1433;Database=MediaLib;User Id=sa;Password=ci-only-password;TrustServerCertificate=True;Encrypt=False
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore MediaLib.slnx
+
+      - name: Build strict
+        run: dotnet build MediaLib.slnx --no-restore -warnaserror -c Release
+
+      - name: Format
+        run: dotnet format MediaLib.slnx --verify-no-changes --no-restore
+
+      - name: Tests
+        run: dotnet test MediaLib.slnx --no-build -c Release --logger "trx;LogFileName=results.trx" --results-directory ./TestResults
+
+      - name: Vulnerable dependencies
+        shell: bash
+        run: |
+          output="$(dotnet list MediaLib.slnx package --vulnerable --include-transitive 2>&1)"
+          printf '%s\n' "$output"
+          if grep -q "has the following vulnerable packages" <<<"$output"; then
+            exit 1
+          fi
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults/**/*.trx
+          if-no-files-found: ignore

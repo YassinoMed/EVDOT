@@ -31,6 +31,6 @@ erDiagram
 `Livre.RowVersion` (jeton de concurrence) + transaction d'emprunt. En cas de `DbUpdateConcurrencyException` : relecture limitée (1 retry) puis 409. Test : N emprunts parallèles sur un livre à 1 exemplaire → exactement 1 succès.
 
 ## Remarques de modélisation
-- ISBN : valider le format (10/13) ; la validation du chiffre de contrôle est un bonus, à décider en ADR.
-- Suppression de livre avec emprunts historiques : refuser (409) — à trancher en ADR 0009.
-- Désactivation d'utilisateur : `LockoutEnd` ou drapeau `Actif` (ADR 0010).
+- ISBN : valider le format (10/13) ; la validation du chiffre de contrôle est un bonus non bloquant.
+- Suppression de livre avec emprunts historiques : refuser (409), décision ADR 0009.
+- Désactivation d'utilisateur : `LockoutEnd` pour le lockout temporaire et `Actif` pour la désactivation administrative, décision ADR 0010.

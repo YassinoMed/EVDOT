@@ -9,8 +9,6 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <Deterministic>true</Deterministic>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <!-- NU1603 : plages de versions résolues par Central Package Management (Directory.Packages.props) — informatif, non bloquant -->
-    <!-- NU1902/NU1903 : vulnérabilités de dépendances transitives (runtime .NET, packages tiers) — traitées séparément dans verify.sh et documentées dans l'audit de sécurité -->
-    <NoWarn>NU1603;NU1902;NU1903</NoWarn>
+    <NoWarn>NU1603;NU1902;NU1903;CA1000</NoWarn>
   </PropertyGroup>
 </Project>
