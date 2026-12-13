@@ -1,0 +1,149 @@
+@page "/profil"
+@rendermode InteractiveAuto
+@attribute [Authorize]
+@inject IAuthApi AuthApi
+@inject ICompteApi CompteApi
+
+<PageTitle>Mon profil — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Votre compte</p>
+        <h1>Mes informations</h1>
+        <p>Modifiez votre e-mail, votre nom et votre prénom.</p>
+    </div>
+</section>
+
+@if (_messageSucces is not null)
+{
+    <div class="alert alert--success" role="status" aria-live="polite">@_messageSucces</div>
+}
+@if (_erreur is not null)
+{
+    <div class="alert alert--error" role="alert">@_erreur</div>
+}
+
+@if (_chargement)
+{
+    <div class="page-loading" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Chargement de votre profil…</span>
+    </div>
+}
+else if (_model is not null)
+{
+    <section class="management-form" aria-labelledby="profil-title">
+        <div class="section-heading section-heading--compact">
+            <h2 id="profil-title">Informations personnelles</h2>
+        </div>
+        <EditForm EditContext="_editContext" OnValidSubmit="EnregistrerAsync" FormName="profil-informations">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="form-grid">
+                <div class="field">
+                    <label for="profil-prenom">Prénom</label>
+                    <InputText id="profil-prenom" autocomplete="given-name" @bind-Value="_model.Prenom" />
+                </div>
+                <div class="field">
+                    <label for="profil-nom">Nom</label>
+                    <InputText id="profil-nom" autocomplete="family-name" @bind-Value="_model.Nom" />
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="profil-email">Adresse e-mail</label>
+                <InputText id="profil-email"
+                           type="email"
+                           autocomplete="username"
+                           @bind-Value="_model.Email"
+                           aria-describedby="profil-email-help" />
+                <small id="profil-email-help">Votre e-mail sert aussi d'identifiant de connexion.</small>
+            </div>
+
+            <div class="form-actions">
+                <button class="btn btn-primary" type="submit" disabled="@_enregistrement">
+                    @(_enregistrement ? "Enregistrement…" : "Enregistrer")
+                </button>
+            </div>
+        </EditForm>
+    </section>
+}
+
+@code {
+    private ProfilFormModel? _model;
+    private EditContext _editContext = default!;
+    private bool _chargement = true;
+    private bool _enregistrement;
+    private string? _erreur;
+    private string? _messageSucces;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var profil = await AuthApi.ObtenirProfilAsync();
+            if (profil is null)
+            {
+                _erreur = "Votre profil est momentanément indisponible. Rechargez la page puis réessayez.";
+                return;
+            }
+
+            _model = ProfilFormModel.DepuisProfil(profil);
+            _editContext = new EditContext(_model);
+        }
+        catch (ApiException exception)
+        {
+            _erreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service de compte est momentanément inaccessible.";
+        }
+        finally
+        {
+            _chargement = false;
+        }
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        if (_model is null)
+        {
+            return;
+        }
+
+        _enregistrement = true;
+        _erreur = null;
+        _messageSucces = null;
+
+        try
+        {
+            var profil = await CompteApi.ModifierProfilAsync(_model.ToRequest());
+            _model = ProfilFormModel.DepuisProfil(profil);
+            _editContext = new EditContext(_model);
+            _messageSucces = "Vos informations ont été mises à jour.";
+        }
+        catch (ApiException exception)
+        {
+            if (exception.StatusCode == System.Net.HttpStatusCode.Conflict
+                && string.Equals(exception.Code, "email-deja-utilise", StringComparison.Ordinal))
+            {
+                _erreur = "Un compte existe déjà avec cette adresse e-mail.";
+            }
+            else
+            {
+                ApiValidation.Apply(_editContext, exception);
+                _erreur = exception.Detail ?? exception.Title;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _erreur = "Le service de compte est momentanément inaccessible.";
+        }
+        finally
+        {
+            _enregistrement = false;
+        }
+    }
+}

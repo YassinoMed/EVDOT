@@ -55,6 +55,19 @@ public sealed class Utilisateur
 
     public bool EstVerrouille(DateTimeOffset maintenant) => LockoutEnd is { } fin && fin > maintenant;
 
+    /// <summary>Modifie les informations personnelles (e-mail, nom, prénom).</summary>
+    public void ModifierProfil(string email, string nom, string prenom)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            throw new ArgumentException("L'e-mail est requis.", nameof(email));
+        }
+
+        Email = email;
+        Nom = nom;
+        Prenom = prenom;
+    }
+
     public void Activer()
     {
         Actif = true;

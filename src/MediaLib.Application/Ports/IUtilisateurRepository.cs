@@ -13,6 +13,7 @@ public interface IUtilisateurRepository
     Task CreerAsync(Utilisateur utilisateur, string motDePasse, CancellationToken ct = default);
     Task RemplacerRolesAsync(string utilisateurId, IReadOnlyCollection<string> roles, CancellationToken ct = default);
     Task DefinirActivationAsync(string utilisateurId, bool actif, CancellationToken ct = default);
+    Task MettreAJourProfilAsync(Utilisateur utilisateur, CancellationToken ct = default);
     Task ChangerMotDePasseAsync(string utilisateurId, string nouveauMotDePasse, CancellationToken ct = default);
     Task<int> CompterAsync(CancellationToken ct = default);
     Task<bool> DeuxFacteursActifAsync(string utilisateurId, CancellationToken ct = default);

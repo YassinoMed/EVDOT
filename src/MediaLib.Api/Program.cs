@@ -185,6 +185,7 @@ app.MapStatistiquesEndpoints();
 app.MapRapportsEndpoints();
 app.MapAuthEndpoints().RequireRateLimiting("auth");
 app.MapCompteSecuriteEndpoints();
+app.MapCompteProfilEndpoints();
 app.MapAdminEndpoints();
 app.MapJournalAuditEndpoints();
 app.MapMaintenanceEndpoints();

@@ -10,6 +10,10 @@ public interface IAuthService
     Task<Resultat<TokenResponse>> RafraichirAsync(string refreshToken, CancellationToken ct = default);
     Task<Resultat<bool>> DeconnecterAsync(string utilisateurId, CancellationToken ct = default);
     Task<Resultat<ProfilDto>> ObtenirProfilAsync(string utilisateurId, CancellationToken ct = default);
+    Task<Resultat<ProfilDto>> ModifierProfilAsync(
+        string utilisateurId,
+        ProfilMajRequest dto,
+        CancellationToken ct = default);
     Task<Resultat<bool>> ChangerMotDePasseAsync(
         string utilisateurId,
         MotDePasseChangerRequest dto,

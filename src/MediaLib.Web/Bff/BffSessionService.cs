@@ -156,6 +156,27 @@ public sealed class BffSessionService(
         }
     }
 
+    /// <summary>Met à jour le profil mis en cache dans la session (ex. après modification des infos).</summary>
+    public async Task UpdateProfileAsync(
+        string? sessionId,
+        ProfilDto profil,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(profil);
+        if (string.IsNullOrWhiteSpace(sessionId))
+        {
+            return;
+        }
+
+        var session = await GetAsync(sessionId, cancellationToken);
+        if (session is null)
+        {
+            return;
+        }
+
+        await StoreAsync(sessionId, session with { Profile = profil }, cancellationToken);
+    }
+
     private async Task StoreAsync(
         string sessionId,
         BffSession session,

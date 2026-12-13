@@ -247,6 +247,8 @@ public sealed class StatistiquesApi(IBffTransport transport) : BffApiClient(tran
 
 public interface ICompteApi
 {
+    Task<ProfilDto> ModifierProfilAsync(ProfilMajRequest demande, CancellationToken cancellationToken = default);
+
     Task<DeuxFacteursEtatDto> EtatDeuxFacteursAsync(CancellationToken cancellationToken = default);
 
     Task<DeuxFacteursSetupDto> InitierDeuxFacteursAsync(CancellationToken cancellationToken = default);
@@ -260,6 +262,15 @@ public interface ICompteApi
 
 public sealed class CompteApi(IBffTransport transport) : BffApiClient(transport), ICompteApi
 {
+    public Task<ProfilDto> ModifierProfilAsync(
+        ProfilMajRequest demande,
+        CancellationToken cancellationToken = default) =>
+        SendJsonAsync<ProfilDto, ProfilMajRequest>(
+            HttpMethod.Put,
+            "/api/compte/profil",
+            demande,
+            cancellationToken);
+
     public Task<DeuxFacteursEtatDto> EtatDeuxFacteursAsync(
         CancellationToken cancellationToken = default) =>
         GetAsync<DeuxFacteursEtatDto>("/api/compte/securite/2fa", cancellationToken);

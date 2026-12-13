@@ -205,6 +205,36 @@ public sealed class AuthService : IAuthService
         return Resultat<ProfilDto>.Succes(MapperProfil(utilisateur, roles));
     }
 
+    public async Task<Resultat<ProfilDto>> ModifierProfilAsync(
+        string utilisateurId,
+        ProfilMajRequest dto,
+        CancellationToken ct = default)
+    {
+        var utilisateur = await _utilisateurs
+            .TrouverParIdAsync(utilisateurId, ct)
+            .ConfigureAwait(false);
+        if (utilisateur is null)
+        {
+            return Resultat<ProfilDto>.Echec(ErreurMetier.UtilisateurIntrouvable);
+        }
+
+        var email = dto.Email.Trim().ToLowerInvariant();
+        if (!string.Equals(email, utilisateur.Email, StringComparison.OrdinalIgnoreCase)
+            && await _utilisateurs.TrouverParEmailAsync(email, ct).ConfigureAwait(false) is not null)
+        {
+            return Resultat<ProfilDto>.Echec(ErreurMetier.EmailDejaUtilise);
+        }
+
+        utilisateur.ModifierProfil(
+            email,
+            dto.Nom?.Trim() ?? string.Empty,
+            dto.Prenom?.Trim() ?? string.Empty);
+        await _utilisateurs.MettreAJourProfilAsync(utilisateur, ct).ConfigureAwait(false);
+
+        var roles = await _utilisateurs.RolesAsync(utilisateur.Id, ct).ConfigureAwait(false);
+        return Resultat<ProfilDto>.Succes(MapperProfil(utilisateur, roles));
+    }
+
     public async Task<Resultat<bool>> ChangerMotDePasseAsync(
         string utilisateurId,
         MotDePasseChangerRequest dto,

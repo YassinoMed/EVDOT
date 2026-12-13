@@ -175,6 +175,48 @@ public sealed class EfUtilisateurRepository : IUtilisateurRepository
         }
     }
 
+    public async Task MettreAJourProfilAsync(
+        Utilisateur utilisateur,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(utilisateur);
+        var appUser = await _userManager.FindByIdAsync(utilisateur.Id).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("L'utilisateur à modifier est introuvable.");
+
+        appUser.Nom = utilisateur.Nom;
+        appUser.Prenom = utilisateur.Prenom;
+
+        // L'e-mail sert aussi de UserName (identifiant de connexion) : les deux sont
+        // maintenus ensemble pour que FindByEmailAsync / la connexion continuent de fonctionner.
+        if (!string.Equals(appUser.Email, utilisateur.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            var resultatEmail = await _userManager
+                .SetEmailAsync(appUser, utilisateur.Email)
+                .ConfigureAwait(false);
+            if (!resultatEmail.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    string.Join("; ", resultatEmail.Errors.Select(erreur => erreur.Description)));
+            }
+
+            var resultatUserName = await _userManager
+                .SetUserNameAsync(appUser, utilisateur.Email)
+                .ConfigureAwait(false);
+            if (!resultatUserName.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    string.Join("; ", resultatUserName.Errors.Select(erreur => erreur.Description)));
+            }
+        }
+
+        var resultat = await _userManager.UpdateAsync(appUser).ConfigureAwait(false);
+        if (!resultat.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join("; ", resultat.Errors.Select(erreur => erreur.Description)));
+        }
+    }
+
     public async Task ChangerMotDePasseAsync(
         string utilisateurId,
         string nouveauMotDePasse,

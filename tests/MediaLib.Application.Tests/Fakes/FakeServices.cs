@@ -159,6 +159,18 @@ internal sealed class FakeUtilisateurRepository : IUtilisateurRepository
         return Task.CompletedTask;
     }
 
+    public Task MettreAJourProfilAsync(Utilisateur utilisateur, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(utilisateur);
+        if (!_utilisateursParId.ContainsKey(utilisateur.Id))
+        {
+            throw new InvalidOperationException("L'utilisateur à modifier est introuvable.");
+        }
+
+        // L'entité du domaine est mutée en place par le service avant l'appel.
+        return Task.CompletedTask;
+    }
+
     public Task ChangerMotDePasseAsync(
         string utilisateurId,
         string nouveauMotDePasse,

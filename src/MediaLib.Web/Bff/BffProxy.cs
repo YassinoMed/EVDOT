@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json;
+using MediaLib.Shared.Dto;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.Extensions.Primitives;
 
@@ -12,6 +14,7 @@ public sealed class BffProxy(
     IAntiforgery antiforgery)
 {
     private const string HttpClientName = "MediaLibApi";
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task ForwardAsync(HttpContext context)
     {
@@ -73,7 +76,16 @@ public sealed class BffProxy(
                 }
             }
 
-            await CopyResponseAsync(context, response);
+            // Après une modification du profil, le profil mis en cache dans la session BFF
+            // est rafraîchi pour que les claims (nom, e-mail affichés) suivent immédiatement.
+            byte[]? corpsProfil = null;
+            if (response.IsSuccessStatusCode && IsProfileUpdateRequest(context.Request))
+            {
+                corpsProfil = await response.Content.ReadAsByteArrayAsync(context.RequestAborted);
+                await TryUpdateSessionProfileAsync(sessionId, corpsProfil, context.RequestAborted);
+            }
+
+            await CopyResponseAsync(context, response, corpsProfil);
         }
         catch (HttpRequestException)
         {
@@ -149,9 +161,38 @@ public sealed class BffProxy(
         return buffer.ToArray();
     }
 
+    private async Task TryUpdateSessionProfileAsync(
+        string? sessionId,
+        byte[] body,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(sessionId))
+        {
+            return;
+        }
+
+        try
+        {
+            var profil = JsonSerializer.Deserialize<ProfilDto>(body, JsonOptions);
+            if (profil is not null)
+            {
+                await sessions.UpdateProfileAsync(sessionId, profil, cancellationToken);
+            }
+        }
+        catch (JsonException)
+        {
+            // Corps inattendu : la réponse est simplement recopiée sans mise à jour de session.
+        }
+    }
+
+    private static bool IsProfileUpdateRequest(HttpRequest request) =>
+        HttpMethods.IsPut(request.Method)
+        && request.Path.StartsWithSegments("/api/compte/profil", StringComparison.OrdinalIgnoreCase);
+
     private static async Task CopyResponseAsync(
         HttpContext context,
-        HttpResponseMessage response)
+        HttpResponseMessage response,
+        byte[]? preReadBody = null)
     {
         using (response)
         {
@@ -175,7 +216,14 @@ public sealed class BffProxy(
                 }
             }
 
-            await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
+            if (preReadBody is not null)
+            {
+                await context.Response.Body.WriteAsync(preReadBody, context.RequestAborted);
+            }
+            else
+            {
+                await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
+            }
         }
     }
 
