@@ -38,3 +38,13 @@ secrets.json
 playwright-report/
 test-results/
 node_modules/
+
+# Dossiers de conception locaux uniquement (non publiés sur GitHub)
+01-plans/
+02-architecture/
+03-decisions/
+04-regles/
+05-prompts/
+06-loops/
+07-dev/
+08-resultats/
