@@ -74,7 +74,13 @@
     public string? ReturnUrl { get; set; }
 
     [SupplyParameterFromQuery(Name = "inscription")]
-    public bool InscriptionReussie { get; set; }
+    public string? Inscription { get; set; }
+
+    // Le paramètre query est reçu en string : un bool Blazor n'accepte que true/false,
+    // or la page d'inscription redirige avec inscription=1.
+    public bool InscriptionReussie =>
+        string.Equals(Inscription, "1", StringComparison.Ordinal)
+        || (bool.TryParse(Inscription, out var reussie) && reussie);
 
     private readonly ConnexionFormModel _model = new();
     private readonly EditContext _editContext;
