@@ -27,3 +27,4 @@ Tout ce qui décide, contraint ou prouve le travail est écrit, versionné et v�
 
 ## Note de version
 Les versions de paquets et options .NET 10 citées sont à **vérifier au moment de l'installation** (`dotnet package search`, notes de version officielles) : elles évoluent plus vite que ce dossier.
+# EVDOT
