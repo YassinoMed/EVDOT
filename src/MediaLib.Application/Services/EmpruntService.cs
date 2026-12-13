@@ -1,6 +1,7 @@
 namespace MediaLib.Application.Services;
 
 using MediaLib.Application.Exceptions;
+using MediaLib.Application.Observabilite;
 using MediaLib.Application.Ports;
 using MediaLib.Domain;
 using MediaLib.Domain.Entities;
@@ -79,6 +80,11 @@ public sealed class EmpruntService : IEmpruntService
                 await transaction.CommitAsync(ct).ConfigureAwait(false);
 
                 var detail = await MapperEmpruntMembreAsync(emprunt.Id, ct).ConfigureAwait(false);
+                if (detail is not null)
+                {
+                    MetriquesMetier.EmpruntCree();
+                }
+
                 return detail is null
                     ? Resultat<EmpruntDto>.Echec(new ErreurMetier(
                         "emprunt-echec", "Échec d'emprunt", "Impossible de finaliser l'emprunt.", 500))
@@ -145,6 +151,7 @@ public sealed class EmpruntService : IEmpruntService
 
             await _uow.EnregistrerAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
+            MetriquesMetier.EmpruntRetourne();
             return Resultat<bool>.Succes(true);
         }
         catch (ConcurrencyException)
@@ -189,6 +196,11 @@ public sealed class EmpruntService : IEmpruntService
             await transaction.CommitAsync(ct).ConfigureAwait(false);
 
             var detail = await MapperEmpruntMembreAsync(emprunt.Id, ct).ConfigureAwait(false);
+            if (detail is not null)
+            {
+                MetriquesMetier.EmpruntProlonge();
+            }
+
             return detail is null
                 ? Resultat<EmpruntDto>.Echec(ErreurMetier.EmpruntIntrouvable)
                 : Resultat<EmpruntDto>.Succes(detail);

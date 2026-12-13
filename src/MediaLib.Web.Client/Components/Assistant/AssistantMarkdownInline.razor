@@ -1,0 +1,46 @@
+@foreach (var inline in Inlines)
+{
+    if (inline.Citation is not null)
+    {
+        if (inline.CitationConnue)
+        {
+            <span class="assistant-inline-citation" title="@TitreCitation(inline.Citation)">@inline.Texte</span>
+        }
+        else
+        {
+            @inline.Texte
+        }
+    }
+    else if (inline.Code)
+    {
+        <code class="assistant-markdown__code">@inline.Texte</code>
+    }
+    else if (inline.Gras)
+    {
+        <strong>@inline.Texte</strong>
+    }
+    else if (inline.Italique)
+    {
+        <em>@inline.Texte</em>
+    }
+    else
+    {
+        @inline.Texte
+    }
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MarkdownInline> Inlines { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyList<AssistantCitationDto> Citations { get; set; } = [];
+
+    private string? TitreCitation(string marqueur)
+    {
+        var identifiant = marqueur.Trim('[', ']');
+        return Citations
+            .FirstOrDefault(c => string.Equals(c.SourceId, identifiant, StringComparison.Ordinal))
+            ?.Titre;
+    }
+}

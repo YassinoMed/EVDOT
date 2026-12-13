@@ -450,6 +450,9 @@ internal sealed class FakeUnitOfWork : IUnitOfWork
                 .Where(favori => favori.UtilisateurId == utilisateurId)
                 .ToList());
 
+        public Task<List<Favori>> ListerTousAsync(CancellationToken ct = default) =>
+            Task.FromResult(owner.FavoriItems.ToList());
+
         public Task<int> CompterParUtilisateurAsync(
             string utilisateurId,
             CancellationToken ct = default) =>

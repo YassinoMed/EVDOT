@@ -1,0 +1,288 @@
+# MediaLib 3.0 — Git baseline capture
+
+Date: 2026-12-13
+Branch: main
+HEAD: 09a9eba9c7ebd35db09bc2602b84c9a0db51c8f9
+No commit, push, reset, clean, restore or destructive checkout performed by the audit.
+
+## git status --porcelain=v1 -uall
+ M .DS_Store
+ M 02-architecture/03-contrat-api.md
+ M 03-decisions/README.md
+ M 07-dev/Directory.Packages.props
+ M 07-dev/verify.sh
+ M 08-resultats/journal.md
+ M Directory.Build.props
+ M Directory.Packages.props
+ M launch-frontend.sh
+ M src/MediaLib.Api/Infrastructure/GlobalExceptionHandler.cs
+ M src/MediaLib.Api/Program.cs
+ M src/MediaLib.Api/appsettings.json
+ M src/MediaLib.Api/medialib.db
+ M src/MediaLib.Application/Services/ReservationService.cs
+ M src/MediaLib.Domain/Errors/ErreursMetier.cs
+ M src/MediaLib.Infrastructure/Data/AppDbContext.cs
+ M src/MediaLib.Infrastructure/Data/EfUnitOfWork.cs
+ M src/MediaLib.Infrastructure/Data/Migrations/AppDbContextModelSnapshot.cs
+ M src/MediaLib.Infrastructure/Data/Repositories/EfEmpruntRepository.cs
+ M src/MediaLib.Infrastructure/InfrastructureServiceCollectionExtensions.cs
+ M src/MediaLib.Web.Client/Api/BffBrowserClient.cs
+ M src/MediaLib.Web.Client/Api/EmpruntsApi.cs
+ M src/MediaLib.Web.Client/Components/Pagination.razor
+ M src/MediaLib.Web.Client/MainLayout.razor
+ M src/MediaLib.Web.Client/MediaLib.Web.Client.csproj
+ M src/MediaLib.Web.Client/NavMenu.razor
+ M src/MediaLib.Web.Client/Pages/Accueil.razor
+ M src/MediaLib.Web.Client/Pages/Catalogue.razor
+ M src/MediaLib.Web.Client/Pages/DetailLivre.razor
+ M src/MediaLib.Web.Client/Program.cs
+ M src/MediaLib.Web.Client/_Imports.razor
+ M src/MediaLib.Web.Client/wwwroot/css/app.css
+ M src/MediaLib.Web/Bff/BffProxy.cs
+ M src/MediaLib.Web/Components/App.razor
+ M src/MediaLib.Web/Program.cs
+ M tests/MediaLib.Api.IntegrationTests/SqliteApiFactory.cs
+ M tests/MediaLib.E2E/ParcoursNominauxTests.cs
+?? 03-decisions/0013-cinematic-motion-stack.md
+?? 03-decisions/0014-assistant-rag-hybride.md
+?? 03-decisions/0015-maj-packages-securite-10-0-16.md
+?? 03-decisions/0016-assistant-qa-frontend.md
+?? 03-decisions/0017-assistant-embeddings-nvidia-secours-rag-live-bd.md
+?? 07-dev/backup-sqlite.sh
+?? 08-resultats/rapport-tests-unitaires-crud.md
+?? 08-resultats/rapports/rapport-tests-crud-unitaires.md
+?? docs/assistant-qa/01-audit.md
+?? docs/assistant-qa/02-architecture.md
+?? docs/assistant-qa/03-plan.md
+?? docs/assistant-qa/04-implementation.md
+?? docs/assistant-qa/05-tests.md
+?? docs/assistant-qa/06-security-review.md
+?? docs/enterprise/00-governance/dependency-register.md
+?? docs/enterprise/00-governance/sqlite-baseline.md
+?? docs/enterprise/00-governance/worktree-baseline.md
+?? docs/enterprise/01-audit/api-inventory.md
+?? docs/enterprise/01-audit/database-inventory.md
+?? docs/enterprise/01-audit/frontend-inventory.md
+?? docs/enterprise/01-audit/git-baseline.md
+?? docs/enterprise/01-audit/integration-audit.md
+?? docs/enterprise/01-audit/module-inventory.md
+?? docs/enterprise/01-audit/repository-audit.md
+?? docs/enterprise/01-audit/security-audit.md
+?? docs/enterprise/01-audit/test-baseline.md
+?? docs/enterprise/02-architecture/architecture-decisions.md
+?? docs/enterprise/02-architecture/data-governance.md
+?? docs/enterprise/02-architecture/domain-map.md
+?? docs/enterprise/02-architecture/event-catalog.md
+?? docs/enterprise/02-architecture/module-contracts.md
+?? docs/enterprise/02-architecture/target-architecture.md
+?? docs/enterprise/03-design-system/component-inventory.md
+?? docs/enterprise/03-design-system/design-tokens.md
+?? docs/enterprise/09-testing/test-strategy.md
+?? docs/enterprise/12-phase-reports/phase-0-audit-addendum.md
+?? docs/enterprise/12-phase-reports/phase-0-audit-report.md
+?? docs/enterprise/MASTER-DECISIONS.md
+?? docs/enterprise/MASTER-PROGRESS.md
+?? docs/enterprise/MASTER-RISK-REGISTER.md
+?? docs/enterprise/MASTER-ROADMAP.md
+?? docs/frontend/api-integration-matrix.md
+?? docs/frontend/architecture.md
+?? docs/frontend/audit.md
+?? docs/frontend/frontend-inventory.md
+?? docs/frontend/implementation-plan.md
+?? docs/frontend/phase-tracker.md
+?? docs/frontend/risk-register.md
+?? docs/frontend/security-audit.md
+?? docs/medialib-3.0/AUDIT_REPORT.md
+?? docs/medialib-3.0/GIT_BASELINE.txt
+?? docs/rag-corpus/00-index.md
+?? docs/rag-corpus/01-regles-pret/durees-et-limites.md
+?? docs/rag-corpus/01-regles-pret/exemplaires-et-etats.md
+?? docs/rag-corpus/01-regles-pret/inventaire.md
+?? docs/rag-corpus/01-regles-pret/prolongations.md
+?? docs/rag-corpus/01-regles-pret/reservations.md
+?? docs/rag-corpus/01-regles-pret/retards-et-amendes.md
+?? docs/rag-corpus/02-services-membre/avis-et-moderation.md
+?? docs/rag-corpus/02-services-membre/double-authentification.md
+?? docs/rag-corpus/02-services-membre/favoris.md
+?? docs/rag-corpus/02-services-membre/inscription-et-connexion.md
+?? docs/rag-corpus/02-services-membre/mot-de-passe.md
+?? docs/rag-corpus/02-services-membre/notifications.md
+?? docs/rag-corpus/02-services-membre/statistiques-personnelles.md
+?? docs/rag-corpus/03-catalogue/couvertures.md
+?? docs/rag-corpus/03-catalogue/import-export-csv.md
+?? docs/rag-corpus/03-catalogue/isbn-et-references.md
+?? docs/rag-corpus/03-catalogue/organiser-le-catalogue.md
+?? docs/rag-corpus/03-catalogue/recherche-et-filtres.md
+?? docs/rag-corpus/04-espaces-horaires/accueil-inscription-sur-place.md
+?? docs/rag-corpus/04-espaces-horaires/espaces-et-equipements.md
+?? docs/rag-corpus/04-espaces-horaires/horaires-et-acces.md
+?? docs/rag-corpus/05-technique-aide/accessibilite.md
+?? docs/rag-corpus/05-technique-aide/navigateurs-et-compatibilite.md
+?? docs/rag-corpus/05-technique-aide/probleme-de-connexion.md
+?? docs/rag-corpus/05-technique-aide/theme-clair-et-sombre.md
+?? docs/rag-corpus/06-assistant-ia/confidentialite-et-donnees.md
+?? docs/rag-corpus/06-assistant-ia/limites-de-assistant.md
+?? docs/rag-corpus/06-assistant-ia/poser-une-question.md
+?? docs/rag-corpus/06-assistant-ia/presentation-assistant.md
+?? docs/rag-corpus/06-assistant-ia/signaler-une-reponse.md
+?? docs/rag-corpus/07-admin-gestion/gestion-des-utilisateurs.md
+?? docs/rag-corpus/07-admin-gestion/journal-audit.md
+?? docs/rag-corpus/07-admin-gestion/moderation-des-avis.md
+?? docs/rag-corpus/07-admin-gestion/rapports-pdf.md
+?? docs/rag-corpus/07-admin-gestion/sauvegardes.md
+?? docs/rag-corpus/07-admin-gestion/suivi-des-amendes.md
+?? docs/rag-corpus/07-admin-gestion/tableau-de-bord.md
+?? docs/rag-corpus/08-projet/base-de-donnees.md
+?? docs/rag-corpus/08-projet/contrat-api.md
+?? docs/rag-corpus/08-projet/modules-metier.md
+?? docs/rag-corpus/08-projet/securite.md
+?? docs/rag-corpus/08-projet/tests-et-qualite.md
+?? docs/rag-corpus/08-projet/vue-densemble-architecture.md
+?? docs/rag-corpus/09-faq/faq-membres.md
+?? docs/rag-corpus/09-faq/faq-personnel.md
+?? reports/blazor-audit.md
+?? reports/blazor-root-cause.md
+?? src/MediaLib.Api/Features/Admin/AdminAssistantEndpoints.cs
+?? src/MediaLib.Api/Features/Assistant/AssistantEndpoints.cs
+?? src/MediaLib.Api/Properties/launchSettings.json
+?? src/MediaLib.Application/Assistant/AssistantOptions.cs
+?? src/MediaLib.Application/Assistant/AssistantPrompts.cs
+?? src/MediaLib.Application/Assistant/AssistantRetriever.cs
+?? src/MediaLib.Application/Exceptions/AssistantProviderException.cs
+?? src/MediaLib.Application/Exceptions/AssistantUnavailableException.cs
+?? src/MediaLib.Application/Ports/IAssistantContextBuilder.cs
+?? src/MediaLib.Application/Ports/IAssistantConversationStore.cs
+?? src/MediaLib.Application/Ports/IAssistantIndexStore.cs
+?? src/MediaLib.Application/Ports/IAssistantIndexer.cs
+?? src/MediaLib.Application/Ports/IAssistantMetricsStore.cs
+?? src/MediaLib.Application/Ports/IAssistantProviders.cs
+?? src/MediaLib.Application/Ports/IAssistantReportStore.cs
+?? src/MediaLib.Application/Services/AdminAssistantService.cs
+?? src/MediaLib.Application/Services/AssistantService.cs
+?? src/MediaLib.Application/Services/IAdminAssistantService.cs
+?? src/MediaLib.Application/Services/IAssistantService.cs
+?? src/MediaLib.Domain/Entities/AssistantCitation.cs
+?? src/MediaLib.Domain/Entities/AssistantConversation.cs
+?? src/MediaLib.Domain/Entities/AssistantIndexChunk.cs
+?? src/MediaLib.Domain/Entities/AssistantIndexState.cs
+?? src/MediaLib.Domain/Entities/AssistantMessage.cs
+?? src/MediaLib.Domain/Entities/AssistantReport.cs
+?? src/MediaLib.Infrastructure/Assistant/AssistantContextBuilder.cs
+?? src/MediaLib.Infrastructure/Assistant/AssistantEmbeddingRouter.cs
+?? src/MediaLib.Infrastructure/Assistant/AssistantHttp.cs
+?? src/MediaLib.Infrastructure/Assistant/AssistantIndexer.cs
+?? src/MediaLib.Infrastructure/Assistant/AssistantProviderRouter.cs
+?? src/MediaLib.Infrastructure/Assistant/AssistantSchemaInitializer.cs
+?? src/MediaLib.Infrastructure/Assistant/EfAssistantConversationStore.cs
+?? src/MediaLib.Infrastructure/Assistant/EfAssistantIndexStore.cs
+?? src/MediaLib.Infrastructure/Assistant/EfAssistantMetricsStore.cs
+?? src/MediaLib.Infrastructure/Assistant/EfAssistantReportStore.cs
+?? src/MediaLib.Infrastructure/Assistant/GeminiChatProvider.cs
+?? src/MediaLib.Infrastructure/Assistant/GeminiEmbeddingProvider.cs
+?? src/MediaLib.Infrastructure/Assistant/NvidiaChatProvider.cs
+?? src/MediaLib.Infrastructure/Assistant/NvidiaEmbeddingProvider.cs
+?? src/MediaLib.Infrastructure/Data/Migrations/20261212210459_AddAssistantRag.Designer.cs
+?? src/MediaLib.Infrastructure/Data/Migrations/20261212210459_AddAssistantRag.cs
+?? src/MediaLib.Shared/Dto/AssistantDto.cs
+?? src/MediaLib.Web.Client/Api/IAssistantApi.cs
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantChatEntry.cs
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantChatWindow.razor
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantCitationCard.razor
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantCitationList.razor
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantConversationList.razor
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantErrorMapper.cs
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantErrorState.razor
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantEvaluationSession.cs
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantFeedback.razor
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantLinkPolicy.cs
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantLoadingIndicator.razor
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantMarkdown.razor
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantMarkdownInline.razor
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantMarkdownParser.cs
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantMessageBubble.razor
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantQuestionInput.razor
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantSuggestedQuestions.razor
+?? src/MediaLib.Web.Client/Components/Assistant/AssistantUiError.cs
+?? src/MediaLib.Web.Client/Pages/Admin/AssistantAdmin.razor
+?? src/MediaLib.Web.Client/Pages/Admin/AssistantQa.razor
+?? src/MediaLib.Web.Client/Pages/Admin/AssistantQa.razor.cs
+?? src/MediaLib.Web.Client/Pages/Assistant.razor
+?? src/MediaLib.Web.Client/Pages/Assistant.razor.cs
+?? src/MediaLib.Web.Client/wwwroot/js/assistant.js
+?? src/MediaLib.Web.Client/wwwroot/js/motion.js
+?? src/MediaLib.Web.Client/wwwroot/lib/gsap/ScrollTrigger.min.js
+?? src/MediaLib.Web.Client/wwwroot/lib/gsap/gsap.min.js
+?? src/MediaLib.Web.Client/wwwroot/lib/lenis/lenis.css
+?? src/MediaLib.Web.Client/wwwroot/lib/lenis/lenis.min.js
+?? src/MediaLib.Web/Properties/launchSettings.json
+?? tests/MediaLib.Api.IntegrationTests/AssistantEmbeddingRouterTests.cs
+?? tests/MediaLib.Api.IntegrationTests/AssistantEndpointsTests.cs
+?? tests/MediaLib.Api.IntegrationTests/CirculationConcurrenceTests.cs
+?? tests/MediaLib.Api.IntegrationTests/EfEmpruntRepositorySqliteTests.cs
+?? tests/MediaLib.Application.Tests/AmendesCrudTests.cs
+?? tests/MediaLib.Application.Tests/Assistant/AssistantFakes.cs
+?? tests/MediaLib.Application.Tests/Assistant/AssistantPromptsTests.cs
+?? tests/MediaLib.Application.Tests/Assistant/AssistantRetrieverTests.cs
+?? tests/MediaLib.Application.Tests/Assistant/AssistantServiceTests.cs
+?? tests/MediaLib.Application.Tests/AuteursCrudTests.cs
+?? tests/MediaLib.Application.Tests/AvisCrudTests.cs
+?? tests/MediaLib.Application.Tests/CategoriesCrudTests.cs
+?? tests/MediaLib.Application.Tests/EmpruntsCrudTests.cs
+?? tests/MediaLib.Application.Tests/ExemplairesCrudTests.cs
+?? tests/MediaLib.Application.Tests/Fakes/DonneesEssai.cs
+?? tests/MediaLib.Application.Tests/Fakes/FakeSauvegardeStore.cs
+?? tests/MediaLib.Application.Tests/FavorisCrudTests.cs
+?? tests/MediaLib.Application.Tests/JournalAuditCrudTests.cs
+?? tests/MediaLib.Application.Tests/LivresCrudTests.cs
+?? tests/MediaLib.Application.Tests/NotificationsCrudTests.cs
+?? tests/MediaLib.Application.Tests/ReservationsCrudTests.cs
+?? tests/MediaLib.Application.Tests/SauvegardesCrudTests.cs
+?? tests/MediaLib.Application.Tests/UtilisateursCrudTests.cs
+?? tests/MediaLib.Domain.Tests/CaracterisationAmendesEtReservationsTests.cs
+?? tests/MediaLib.Web.Tests/AssistantApiTests.cs
+?? tests/MediaLib.Web.Tests/AssistantComponentsTests.cs
+?? tests/MediaLib.Web.Tests/AssistantMarkdownTests.cs
+?? tests/MediaLib.Web.Tests/AssistantPagesTests.cs
+?? tests/MediaLib.Web.Tests/BffBrowserClientTests.cs
+?? tests/MediaLib.Web.Tests/EmpruntsApiTests.cs
+?? tests/MediaLib.Web.Tests/PrimitivesTests.cs
+
+## git diff --stat
+ .DS_Store                                          |  Bin 6148 -> 10244 bytes
+ 02-architecture/03-contrat-api.md                  |   16 +-
+ 03-decisions/README.md                             |    5 +
+ 07-dev/Directory.Packages.props                    |   19 +-
+ 07-dev/verify.sh                                   |    4 +-
+ 08-resultats/journal.md                            |   22 +
+ Directory.Build.props                              |    2 +-
+ Directory.Packages.props                           |   30 +-
+ launch-frontend.sh                                 |   33 +-
+ .../Infrastructure/GlobalExceptionHandler.cs       |   14 +
+ src/MediaLib.Api/Program.cs                        |   24 +
+ src/MediaLib.Api/appsettings.json                  |    8 +
+ src/MediaLib.Api/medialib.db                       |  Bin 262144 -> 2822144 bytes
+ .../Services/ReservationService.cs                 |   55 +-
+ src/MediaLib.Domain/Errors/ErreursMetier.cs        |   48 +
+ src/MediaLib.Infrastructure/Data/AppDbContext.cs   |  103 +
+ src/MediaLib.Infrastructure/Data/EfUnitOfWork.cs   |   22 +
+ .../Data/Migrations/AppDbContextModelSnapshot.cs   |  300 +++
+ .../Data/Repositories/EfEmpruntRepository.cs       |   68 +-
+ .../InfrastructureServiceCollectionExtensions.cs   |   42 +
+ src/MediaLib.Web.Client/Api/BffBrowserClient.cs    |   17 +-
+ src/MediaLib.Web.Client/Api/EmpruntsApi.cs         |    4 +-
+ .../Components/Pagination.razor                    |   10 +-
+ src/MediaLib.Web.Client/MainLayout.razor           |   10 +-
+ src/MediaLib.Web.Client/MediaLib.Web.Client.csproj |    2 +-
+ src/MediaLib.Web.Client/NavMenu.razor              |    5 +-
+ src/MediaLib.Web.Client/Pages/Accueil.razor        |   87 +-
+ src/MediaLib.Web.Client/Pages/Catalogue.razor      |    4 +-
+ src/MediaLib.Web.Client/Pages/DetailLivre.razor    |    2 +-
+ src/MediaLib.Web.Client/Program.cs                 |    8 +-
+ src/MediaLib.Web.Client/_Imports.razor             |    1 +
+ src/MediaLib.Web.Client/wwwroot/css/app.css        | 2152 +++++++++++++++++++-
+ src/MediaLib.Web/Bff/BffProxy.cs                   |   15 +-
+ src/MediaLib.Web/Components/App.razor              |   14 +
+ src/MediaLib.Web/Program.cs                        |    4 +-
+ .../SqliteApiFactory.cs                            |   14 +
+ tests/MediaLib.E2E/ParcoursNominauxTests.cs        |  176 +-
+ 37 files changed, 3216 insertions(+), 124 deletions(-)

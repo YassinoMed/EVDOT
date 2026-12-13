@@ -1,0 +1,91 @@
+@{
+    var classeRole = Message.EstAssistant
+        ? "assistant-message--assistant"
+        : "assistant-message--utilisateur";
+}
+
+<article class="assistant-message @classeRole @(Message.EnErreur ? "assistant-message--erreur" : null)"
+         aria-label="@($"Message {(Message.EstAssistant ? "de l'assistant" : "utilisateur")} du {Message.CreeLe.LocalDateTime:g}")">
+    <header class="assistant-message__entete">
+        <span class="assistant-message__role">@(Message.EstAssistant ? "Assistant" : "Vous")</span>
+        <time datetime="@Message.CreeLe.ToString("O")">@Message.CreeLe.LocalDateTime.ToString("g")</time>
+    </header>
+
+    @if (Message.EstAssistant)
+    {
+        @if (!string.IsNullOrWhiteSpace(Message.Fournisseur))
+        {
+            <p class="assistant-message__meta">
+                @Message.Fournisseur@(string.IsNullOrWhiteSpace(Message.Modele) ? string.Empty : $" · {Message.Modele}")
+                @if (Message.LatenceMs is { } latence)
+                {
+                    <span> · @latence ms</span>
+                }
+            </p>
+        }
+
+        <AssistantMarkdown Contenu="@Message.Contenu" Citations="@Message.Citations" />
+        <AssistantCitationList Citations="@Message.Citations" Sources="@Message.Sources" />
+
+        @if (Message.MessageId is { } messageId)
+        {
+            <AssistantFeedback MessageId="messageId"
+                               Open="FeedbackOpen"
+                               Busy="FeedbackBusy"
+                               Envoye="FeedbackEnvoye"
+                               Erreur="@FeedbackErreur"
+                               Disabled="FeedbackBusy"
+                               OnOpen="OuvrirSignalement"
+                               OnCancel="OnReportCancel"
+                               OnSubmit="OnReportSubmit" />
+        }
+    }
+    else
+    {
+        <p class="assistant-message__corps">@Message.Contenu</p>
+    }
+
+    @if (Message.EnErreur)
+    {
+        <div class="assistant-message__erreur" role="alert">
+            <span>Ce message n'a pas pu être envoyé.</span>
+            <button class="btn btn-ghost btn-sm" type="button" @onclick="Reprendre">Réessayer</button>
+        </div>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public AssistantChatEntry Message { get; set; } = default!;
+
+    [Parameter]
+    public bool FeedbackOpen { get; set; }
+
+    [Parameter]
+    public bool FeedbackBusy { get; set; }
+
+    [Parameter]
+    public bool FeedbackEnvoye { get; set; }
+
+    [Parameter]
+    public string? FeedbackErreur { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnReportOpen { get; set; }
+
+    [Parameter]
+    public EventCallback OnReportCancel { get; set; }
+
+    [Parameter]
+    public EventCallback<string> OnReportSubmit { get; set; }
+
+    [Parameter]
+    public EventCallback<AssistantChatEntry> OnRetry { get; set; }
+
+    private Task OuvrirSignalement() =>
+        Message.MessageId is { } messageId
+            ? OnReportOpen.InvokeAsync(messageId)
+            : Task.CompletedTask;
+
+    private Task Reprendre() => OnRetry.InvokeAsync(Message);
+}

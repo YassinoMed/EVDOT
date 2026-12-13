@@ -21,4 +21,28 @@ public interface IUtilisateurRepository
     Task DefinirSecretTotpAsync(string utilisateurId, string secret, CancellationToken ct = default);
     Task ActiverDeuxFacteursAsync(string utilisateurId, CancellationToken ct = default);
     Task DesactiverDeuxFacteursAsync(string utilisateurId, CancellationToken ct = default);
+
+    // ---- Logins externes (Phase 4.5 : Google OIDC / GitHub OAuth, table AspNetUserLogins) ----
+
+    /// <summary>Crée un compte sans mot de passe (inscription via fournisseur externe vérifié).</summary>
+    Task CreerSansMotDePasseAsync(Utilisateur utilisateur, CancellationToken ct = default);
+
+    /// <summary>Rattache une identité externe (provider + clé) au compte ; l'unicité est garantie par la base.</summary>
+    Task AjouterLoginAsync(string utilisateurId, string fournisseur, string cleFournisseur, CancellationToken ct = default);
+
+    /// <summary>Détache une identité externe d'un compte.</summary>
+    Task RetirerLoginAsync(string fournisseur, string cleFournisseur, CancellationToken ct = default);
+
+    /// <summary>Logins externes rattachés à un compte (fournisseur, clé, nom affiché).</summary>
+    Task<IReadOnlyList<(string Fournisseur, string CleFournisseur, string? NomAffiche)>> LoginsAsync(
+        string utilisateurId, CancellationToken ct = default);
+
+    /// <summary>Retourne le compte rattaché à cette identité externe, s'il existe.</summary>
+    Task<(string? UtilisateurId, string? NomAffiche)> TrouverParLoginAsync(
+        string fournisseur, string cleFournisseur, CancellationToken ct = default);
+
+    /// <summary>Indique si le compte possède un mot de passe local (garde de déliaison).</summary>
+    Task<bool> AUnMotDePasseAsync(string utilisateurId, CancellationToken ct = default);
+
+    Task SupprimerAsync(string utilisateurId, CancellationToken ct = default);
 }

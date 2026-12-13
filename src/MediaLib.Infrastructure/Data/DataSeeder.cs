@@ -121,6 +121,165 @@ public static class DataSeeder
             .ConfigureAwait(false);
         await EnsureCompteAsync(users, "admin@medialib.local", "Admin", "Admin", "Test", motDePasse)
             .ConfigureAwait(false);
+
+        // Charge de démonstration additive et idempotente (livres déjà seedés ;
+        // ajoute membres, emprunts, retards, amendes, réservations, favoris, avis, notifications).
+        if (configuration.GetValue<bool>("Seed:Demo:Enabled"))
+        {
+            await ChargerDemoAsync(db, users, motDePasse, ct).ConfigureAwait(false);
+        }
+    }
+
+    private static readonly (string Email, string Prenom)[] MembresDemo =
+    [
+        ("membre1.demo@medialib.local", "Camille"),
+        ("membre2.demo@medialib.local", "Malik"),
+        ("membre3.demo@medialib.local", "Inès"),
+    ];
+
+    /// <summary>
+    /// Charge de démonstration : réutilise le catalogue seedé (aucun livre dupliqué),
+    /// crée 3 membres de démo avec un historique réaliste — emprunt en cours, emprunt
+    /// en retard, emprunt rendu avec amende non payée, réservation active sur un livre
+    /// épuisé, favoris, avis approuvés et notifications. Idempotent : ne s'exécute que
+    /// si les membres de démo n'ont encore aucun emprunt.
+    /// </summary>
+    private static async Task ChargerDemoAsync(
+        AppDbContext db,
+        UserManager<AppUser> users,
+        string motDePasse,
+        CancellationToken ct)
+    {
+        foreach (var (email, prenom) in MembresDemo)
+        {
+            await EnsureCompteAsync(users, email, "Membre", prenom, "Demo", motDePasse)
+                .ConfigureAwait(false);
+        }
+
+        var idsDemo = MembresDemo.Select(membre => membre.Email).ToList();
+        var utilisateurs = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var email in idsDemo)
+        {
+            var utilisateur = await users.FindByEmailAsync(email).ConfigureAwait(false);
+            if (utilisateur?.Email is { } emailNormalise)
+            {
+                utilisateurs[emailNormalise] = utilisateur.Id;
+            }
+        }
+
+        if (utilisateurs.Count < MembresDemo.Length)
+        {
+            return;
+        }
+
+        var dejaCharge = await db.Emprunts
+            .AnyAsync(emprunt => utilisateurs.Values.Contains(emprunt.UtilisateurId), ct)
+            .ConfigureAwait(false);
+        if (dejaCharge)
+        {
+            return;
+        }
+
+        var maintenant = DateTimeOffset.UtcNow;
+        var livres = await db.Livres
+            .OrderBy(livre => livre.NombreExemplaires)
+            .ThenBy(livre => livre.Id)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        if (livres.Count < 4)
+        {
+            return;
+        }
+
+        // 1. Emprunt en cours (membre1) sur un livre à exemplaire unique → le rend épuisé.
+        var livreEmpruntEnCours = livres[0];
+        var empruntEnCours = Emprunt.Creer(
+            livreEmpruntEnCours.Id, utilisateurs[idsDemo[0]], maintenant.AddDays(-5)).Valeur!;
+        if (livreEmpruntEnCours.Emprunter().EstSucces)
+        {
+            db.Emprunts.Add(empruntEnCours);
+        }
+
+        // 2. Emprunt en retard (membre2) : échéance dépassée de 9 jours, non rendu.
+        var livreEnRetard = livres[1];
+        var empruntEnRetard = Emprunt.Creer(
+            livreEnRetard.Id, utilisateurs[idsDemo[1]], maintenant.AddDays(-30)).Valeur!;
+        if (livreEnRetard.Emprunter().EstSucces)
+        {
+            db.Emprunts.Add(empruntEnRetard);
+            db.Notifications.Add(new Notification(
+                0,
+                utilisateurs[idsDemo[1]],
+                TypeNotification.EmpruntEnRetard,
+                "Emprunt en retard",
+                $"« {livreEnRetard.Titre} » devait être rendu le {empruntEnRetard.DateRetourPrevue:dd/MM/yyyy}.",
+                $"/livres/{livreEnRetard.Id}",
+                maintenant));
+        }
+
+        // 3. Emprunt rendu en retard (membre3) : amende de 4 jours, non payée.
+        var livreRendu = livres[2];
+        var empruntRendu = Emprunt.Creer(
+            livreRendu.Id, utilisateurs[idsDemo[2]], maintenant.AddDays(-25)).Valeur!;
+        if (livreRendu.Emprunter().EstSucces)
+        {
+            empruntRendu.Retourner(maintenant.AddDays(-1));
+            db.Emprunts.Add(empruntRendu);
+            var amende = Amende.CreerPourRetard(
+                empruntRendu.Id,
+                utilisateurs[idsDemo[2]],
+                empruntRendu.DateRetourPrevue,
+                empruntRendu.DateRetourEffective!.Value,
+                maintenant);
+            if (amende.EstSucces)
+            {
+                db.Amendes.Add(amende.Valeur!);
+                db.Notifications.Add(new Notification(
+                    0,
+                    utilisateurs[idsDemo[2]],
+                    TypeNotification.Amende,
+                    "Amende de retard",
+                    $"Une amende de {amende.Valeur!.Montant:0.00} € est due pour « {livreRendu.Titre} ».",
+                    "/amendes",
+                    maintenant));
+            }
+        }
+
+        // 4. Réservation active (membre2) sur le livre épuisé par l'emprunt en cours.
+        if (livreEmpruntEnCours.NombreDisponibles == 0)
+        {
+            db.Reservations.Add(new Reservation(
+                0, livreEmpruntEnCours.Id, utilisateurs[idsDemo[1]], maintenant));
+        }
+
+        // 5. Favoris (membre1 et membre2 sur d'autres livres).
+        db.Favoris.Add(new Favori(0, utilisateurs[idsDemo[0]], livres[3].Id, maintenant));
+        db.Favoris.Add(new Favori(0, utilisateurs[idsDemo[1]], livres[4].Id, maintenant));
+
+        // 6. Avis approuvés (modération déjà effectuée).
+        db.Avis.Add(new Avis(
+            0, livres[3].Id, utilisateurs[idsDemo[0]], 5,
+            "Un excellent choix, lecture passionnante du début à la fin.",
+            maintenant.AddDays(-2), StatutAvis.Approuve, maintenant.AddDays(-1), "admin@medialib.local"));
+        db.Avis.Add(new Avis(
+            0, livres[4].Id, utilisateurs[idsDemo[2]], 4,
+            "Très bon ouvrage, quelques longueurs au milieu.",
+            maintenant.AddDays(-3), StatutAvis.Approuve, maintenant.AddDays(-2), "admin@medialib.local"));
+
+        // 7. Notification de bienvenue pour les trois membres.
+        foreach (var (email, prenom) in MembresDemo)
+        {
+            db.Notifications.Add(new Notification(
+                0,
+                utilisateurs[email],
+                TypeNotification.Systeme,
+                "Bienvenue à la médiathèque",
+                $"Bonjour {prenom} ! Explorez le catalogue et embauchez vos premiers livres.",
+                "/catalogue",
+                maintenant.AddDays(-10)));
+        }
+
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
     }
 
     private static async Task EnsureAuteursAsync(AppDbContext db, CancellationToken ct)

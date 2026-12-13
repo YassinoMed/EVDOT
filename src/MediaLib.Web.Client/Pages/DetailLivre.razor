@@ -32,7 +32,7 @@ else if (_livre is not null)
         <span aria-current="page">@_livre.Titre</span>
     </nav>
 
-    <article class="book-detail">
+    <article class="book-detail" data-reveal>
         <div class="book-detail__cover">
             @if (!string.IsNullOrWhiteSpace(_livre.CouvertureUrl))
             {
@@ -113,21 +113,22 @@ else if (_livre is not null)
                                 @onclick="BasculerFavoriAsync">
                             @(_favoriEnCours ? "…" : _estFavori ? "★ Retirer des favoris" : "☆ Ajouter aux favoris")
                         </button>
-                        @if (_livre.NombreDisponibles <= 0)
-                        {
-                            <button class="btn btn-outline"
-                                    type="button"
-                                    disabled="@(_reservationEnCours)"
-                                    @onclick="ReserverAsync">
-                                @(_reservationEnCours ? "Réservation…" : "Réserver (file d'attente)")
-                            </button>
-                        }
+                        <button class="btn btn-outline"
+                                type="button"
+                                disabled="@(_reservationEnCours)"
+                                @onclick="ReserverAsync">
+                            @(_reservationEnCours
+                                ? "Réservation…"
+                                : _livre.NombreDisponibles > 0
+                                    ? "Réserver ce livre"
+                                    : "Réserver (file d'attente)")
+                        </button>
                     </div>
                 </Authorized>
                 <NotAuthorized>
                     <p class="auth-prompt">
                         <a href="@($"/connexion?returnUrl=/livres/{Id}")">Connectez-vous</a>
-                        pour emprunter ce livre.
+                        pour emprunter ou réserver ce livre.
                     </p>
                 </NotAuthorized>
             </AuthorizeView>
@@ -346,8 +347,10 @@ else if (_livre is not null)
 
         try
         {
-            await ReservationsApi.CreerAsync(Id);
-            _messageSucces = "Vous êtes dans la file d'attente. Vous serez notifié dès qu'un exemplaire sera disponible.";
+            var reservation = await ReservationsApi.CreerAsync(Id);
+            _messageSucces = string.Equals(reservation.Statut, "Disponible", StringComparison.OrdinalIgnoreCase)
+                ? $"Exemplaire réservé ! À retirer avant le {reservation.DateExpiration?.ToString("dd/MM/yyyy", Culture) ?? "bientôt"}."
+                : "Vous êtes dans la file d'attente. Vous serez notifié dès qu'un exemplaire sera disponible.";
         }
         catch (ApiException exception)
         {

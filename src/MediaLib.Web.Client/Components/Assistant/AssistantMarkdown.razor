@@ -1,0 +1,53 @@
+@if (Blocs.Count > 0)
+{
+    <div class="assistant-markdown">
+        @foreach (var bloc in Blocs)
+        {
+            if (bloc is MarkdownParagraphe paragraphe)
+            {
+                <p class="assistant-markdown__paragraph">
+                    <AssistantMarkdownInline Inlines="paragraphe.Inlines" Citations="Citations" />
+                </p>
+            }
+            else if (bloc is MarkdownListe liste)
+            {
+                if (liste.Numerotee)
+                {
+                    <ol class="assistant-markdown__list">
+                        @foreach (var element in liste.Elements)
+                        {
+                            <li><AssistantMarkdownInline Inlines="element" Citations="Citations" /></li>
+                        }
+                    </ol>
+                }
+                else
+                {
+                    <ul class="assistant-markdown__list">
+                        @foreach (var element in liste.Elements)
+                        {
+                            <li><AssistantMarkdownInline Inlines="element" Citations="Citations" /></li>
+                        }
+                    </ul>
+                }
+            }
+        }
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string? Contenu { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<AssistantCitationDto> Citations { get; set; } = [];
+
+    private IReadOnlyList<MarkdownBloc> Blocs { get; set; } = [];
+
+    protected override void OnParametersSet()
+    {
+        var identifiants = Citations
+            .Select(citation => citation.SourceId)
+            .ToHashSet(StringComparer.Ordinal);
+        Blocs = AssistantMarkdownParser.Analyser(Contenu, identifiants);
+    }
+}

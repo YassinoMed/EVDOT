@@ -15,7 +15,7 @@
                         type="button"
                         @ref="_cancelButton"
                         @onclick="CancelAsync">
-                    Annuler
+                    @CancelLabel
                 </button>
                 <button class="btn btn-danger"
                         type="button"
@@ -41,6 +41,9 @@
 
     [Parameter]
     public string ConfirmLabel { get; set; } = "Confirmer";
+
+    [Parameter]
+    public string CancelLabel { get; set; } = "Annuler";
 
     [Parameter]
     public string BusyLabel { get; set; } = "Traitement…";

@@ -1,0 +1,120 @@
+@{
+    var titreBouton = _ouvert ? "Fermer la liste des conversations" : $"Afficher les conversations ({Conversations.Count})";
+}
+
+<div class="assistant-sidebar-zone">
+    <button class="btn btn-outline assistant-conversations-toggle"
+            type="button"
+            aria-expanded="@_ouvert.ToString().ToLowerInvariant()"
+            aria-controls="assistant-conversations-panneau"
+            @onclick="BasculerPanneau">
+        @titreBouton
+    </button>
+
+    @if (_ouvert)
+    {
+        <button class="assistant-conversations-voile"
+                type="button"
+                aria-label="Fermer la liste des conversations"
+                @onclick="FermerPanneau"></button>
+    }
+
+    <aside id="assistant-conversations-panneau"
+           class="assistant-sidebar @(_ouvert ? "assistant-sidebar--ouverte" : null)"
+           aria-label="Historique des conversations"
+           data-lenis-prevent>
+        <div class="assistant-sidebar__entete">
+            <h2 class="assistant-sidebar__titre">Conversations</h2>
+            <span class="assistant-sidebar__compte">@Conversations.Count</span>
+        </div>
+
+        <button class="btn btn-primary assistant-sidebar__nouvelle"
+                type="button"
+                disabled="@Busy"
+                @onclick="Nouvelle">
+            Nouvelle conversation
+        </button>
+
+        @if (Loading)
+        {
+            <p class="assistant-sidebar__etat" role="status">Chargement…</p>
+        }
+        else if (Conversations.Count == 0)
+        {
+            <p class="assistant-sidebar__etat">Aucune conversation pour l'instant. Posez votre première question.</p>
+        }
+        else
+        {
+            <ul class="assistant-conversation-list">
+                @foreach (var conversation in Conversations)
+                {
+                    var estActive = conversation.Id == SelectedId;
+                    <li class="assistant-conversation-item @(estActive ? "is-active" : null)">
+                        <button class="assistant-conversation-select"
+                                type="button"
+                                aria-current="@(estActive ? "true" : null)"
+                                disabled="@Busy"
+                                @onclick="() => Choisir(conversation.Id)">
+                            <span class="assistant-conversation-titre">@conversation.Titre</span>
+                            <span class="assistant-conversation-meta">
+                                @conversation.Messages message@(conversation.Messages > 1 ? "s" : string.Empty)
+                                · @conversation.MisAJourLe.LocalDateTime.ToString("d")
+                            </span>
+                        </button>
+                        <button class="assistant-conversation-suppr"
+                                type="button"
+                                aria-label="@($"Supprimer la conversation « {conversation.Titre} »")"
+                                disabled="@Busy"
+                                @onclick="() => DemanderSuppression(conversation)">
+                            ✕
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    </aside>
+</div>
+
+@code {
+    [Parameter]
+    public IReadOnlyList<AssistantConversationResume> Conversations { get; set; } = [];
+
+    [Parameter]
+    public Guid? SelectedId { get; set; }
+
+    [Parameter]
+    public bool Loading { get; set; }
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnSelect { get; set; }
+
+    [Parameter]
+    public EventCallback OnNew { get; set; }
+
+    [Parameter]
+    public EventCallback<AssistantConversationResume> OnDeleteRequested { get; set; }
+
+    private bool _ouvert;
+
+    private void BasculerPanneau() => _ouvert = !_ouvert;
+
+    private void FermerPanneau() => _ouvert = false;
+
+    private async Task Choisir(Guid id)
+    {
+        _ouvert = false;
+        await OnSelect.InvokeAsync(id);
+    }
+
+    private async Task Nouvelle()
+    {
+        _ouvert = false;
+        await OnNew.InvokeAsync();
+    }
+
+    private Task DemanderSuppression(AssistantConversationResume conversation) =>
+        OnDeleteRequested.InvokeAsync(conversation);
+}

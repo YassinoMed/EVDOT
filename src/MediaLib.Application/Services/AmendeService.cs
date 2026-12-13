@@ -1,5 +1,6 @@
 namespace MediaLib.Application.Services;
 
+using MediaLib.Application.Observabilite;
 using MediaLib.Application.Ports;
 using MediaLib.Domain;
 using MediaLib.Domain.Entities;
@@ -55,6 +56,7 @@ public sealed class AmendeService : IAmendeService
         }
 
         await _uow.EnregistrerAsync(ct).ConfigureAwait(false);
+        MetriquesMetier.AmendePayee();
         return Resultat<bool>.Succes(true);
     }
 
@@ -73,6 +75,7 @@ public sealed class AmendeService : IAmendeService
         }
 
         await _uow.EnregistrerAsync(ct).ConfigureAwait(false);
+        MetriquesMetier.AmendeAnnulee();
         return Resultat<bool>.Succes(true);
     }
 

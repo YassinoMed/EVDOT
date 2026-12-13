@@ -9,6 +9,7 @@ using MediaLib.Shared.Dto;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Caching.Hybrid;
 
 public static class LivresEndpoints
 {
@@ -20,9 +21,27 @@ public static class LivresEndpoints
         groupe.MapGet("", async (
                 [AsParameters] LivreFiltre filtre,
                 ILivreService service,
+                HybridCache cache,
                 HttpContext context,
                 CancellationToken ct) =>
             {
+                // ADR 0019 : liste du catalogue mise en cache (60 s, tag invalidé sur écriture).
+                // Seules les lectures en succès sont mises en cache (les erreurs ne le sont pas).
+                var page = await cache.GetOrCreateAsync(
+                    CacheCatalogue.Cle(filtre),
+                    async (annule) =>
+                    {
+                        var resultat = await service.RechercherAsync(filtre, annule).ConfigureAwait(false);
+                        return resultat.EstSucces ? resultat.Valeur : null;
+                    },
+                    CacheCatalogue.Options,
+                    tags: [CacheCatalogue.Tag],
+                    cancellationToken: ct).ConfigureAwait(false);
+                if (page is not null)
+                {
+                    return TypedResults.Ok(page);
+                }
+
                 var resultat = await service.RechercherAsync(filtre, ct).ConfigureAwait(false);
                 return resultat.EstSucces
                     ? TypedResults.Ok(resultat.Valeur!)

@@ -1,0 +1,118 @@
+<div class="assistant-feedback">
+    @if (!Open)
+    {
+        <button class="btn btn-ghost btn-sm"
+                type="button"
+                disabled="@Disabled"
+                @onclick="Ouvrir">
+            Signaler cette réponse
+        </button>
+        @if (Envoye)
+        {
+            <span class="assistant-feedback__succes" role="status">Merci, votre signalement a été envoyé.</span>
+        }
+    }
+    else if (Envoye)
+    {
+        <div class="assistant-feedback__panneau" role="status">
+            <p class="assistant-feedback__succes">Merci. Votre signalement a bien été transmis à l'administration.</p>
+            <button class="btn btn-outline btn-sm" type="button" @onclick="Fermer">Fermer</button>
+        </div>
+    }
+    else
+    {
+        <div class="assistant-feedback__panneau">
+            <label class="form-label" for="@IdMotif">Motif du signalement</label>
+            <textarea id="@IdMotif"
+                      rows="2"
+                      maxlength="500"
+                      aria-describedby="@IdAide"
+                      @bind="_motif"
+                      @bind:event="oninput"></textarea>
+            <div class="assistant-feedback__meta">
+                <span id="@IdAide" class="assistant-feedback__aide">5 à 500 caractères. Ne saisissez aucune donnée personnelle.</span>
+                <span class="assistant-feedback__compteur">@_motif.Length / 500</span>
+            </div>
+            @if (Erreur is not null)
+            {
+                <p class="assistant-feedback__erreur" role="alert">@Erreur</p>
+            }
+            <div class="assistant-feedback__actions">
+                <button class="btn btn-primary btn-sm"
+                        type="button"
+                        disabled="@(Busy || _motif.Trim().Length < 5)"
+                        @onclick="Soumettre">
+                    @(Busy ? "Envoi…" : "Envoyer")
+                </button>
+                <button class="btn btn-ghost btn-sm"
+                        type="button"
+                        disabled="@Busy"
+                        @onclick="Fermer">
+                    Annuler
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public Guid MessageId { get; set; }
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public bool Envoye { get; set; }
+
+    [Parameter]
+    public string? Erreur { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public EventCallback OnOpen { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    [Parameter]
+    public EventCallback<string> OnSubmit { get; set; }
+
+    private string _motif = string.Empty;
+    private bool _etaitOuvert;
+
+    private string IdMotif => $"assistant-motif-{MessageId:N}";
+
+    private string IdAide => $"assistant-motif-aide-{MessageId:N}";
+
+    protected override void OnParametersSet()
+    {
+        if (Open && !_etaitOuvert)
+        {
+            _motif = string.Empty;
+        }
+
+        _etaitOuvert = Open;
+    }
+
+    private Task Ouvrir() => OnOpen.InvokeAsync();
+
+    private Task Fermer()
+    {
+        _motif = string.Empty;
+        return OnCancel.InvokeAsync();
+    }
+
+    private Task Soumettre()
+    {
+        var motif = _motif.Trim();
+        return motif.Length is >= 5 and <= 500
+            ? OnSubmit.InvokeAsync(motif)
+            : Task.CompletedTask;
+    }
+}

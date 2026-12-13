@@ -17,4 +17,8 @@ public interface IAdminApi
     Task ReactiverAsync(
         string utilisateurId,
         CancellationToken cancellationToken = default);
+
+    Task SupprimerUtilisateurAsync(
+        string utilisateurId,
+        CancellationToken cancellationToken = default);
 }

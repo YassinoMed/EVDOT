@@ -4,5 +4,5 @@ public sealed class BffOptions
 {
     public const string SectionName = "Bff";
 
-    public string ApiBaseUrl { get; set; } = "http://localhost:5080";
+    public string ApiBaseUrl { get; set; } = "http://localhost:5098";
 }

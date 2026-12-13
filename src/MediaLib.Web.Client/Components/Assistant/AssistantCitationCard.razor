@@ -1,0 +1,50 @@
+@{
+    var lien = AssistantLinkPolicy.Resoudre(Citation);
+    var externe = lien is not null && AssistantLinkPolicy.EstExterne(lien);
+}
+
+<article class="assistant-citation-card">
+    <div class="assistant-citation-card__entete">
+        <span class="assistant-citation-tag">@Citation.SourceId</span>
+        <span class="assistant-citation-card__type">@LibelleType</span>
+    </div>
+    <h4 class="assistant-citation-card__titre">
+        @if (lien is not null)
+        {
+            if (externe)
+            {
+                <a href="@lien"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   aria-label="@($"{Citation.Titre} (nouvel onglet)")">@Citation.Titre</a>
+            }
+            else
+            {
+                <a href="@lien">@Citation.Titre</a>
+            }
+        }
+        else
+        {
+            @Citation.Titre
+        }
+    </h4>
+    @if (!string.IsNullOrWhiteSpace(Citation.Extrait))
+    {
+        <p class="assistant-citation-card__extrait">@Citation.Extrait</p>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public AssistantCitationDto Citation { get; set; } = default!;
+
+    private string LibelleType => Citation.Type switch
+    {
+        "livre" => "Catalogue · Livre",
+        "auteur" => "Catalogue · Auteur",
+        "categorie" => "Catalogue · Catégorie",
+        "donnees-personnelles" => "Vos données",
+        "donnees-admin" => "Agrégats administrateur",
+        _ => "Source",
+    };
+}

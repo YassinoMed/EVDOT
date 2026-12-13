@@ -1,0 +1,46 @@
+@if (Erreur is not null)
+{
+    <div class="assistant-erreur" role="alert">
+        <div class="assistant-erreur__texte">
+            <p class="assistant-erreur__message">@Erreur.Message</p>
+            @if (!string.IsNullOrWhiteSpace(Erreur.Aide))
+            {
+                <p class="assistant-erreur__aide">@Erreur.Aide</p>
+            }
+        </div>
+        <div class="assistant-erreur__actions">
+            @if (Erreur.ActionUrl is not null)
+            {
+                <a class="btn btn-outline btn-sm" href="@Erreur.ActionUrl">@(Erreur.ActionLibelle ?? "Continuer")</a>
+            }
+            @if (Erreur.ReprisePossible && OnRetry.HasDelegate)
+            {
+                <button class="btn btn-primary btn-sm" type="button" @onclick="Reprendre">Réessayer</button>
+            }
+            @if (OnDismiss.HasDelegate)
+            {
+                <button class="btn btn-ghost btn-sm"
+                        type="button"
+                        aria-label="Fermer le message d'erreur"
+                        @onclick="Fermer">
+                    Fermer
+                </button>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public AssistantUiError? Erreur { get; set; }
+
+    [Parameter]
+    public EventCallback OnRetry { get; set; }
+
+    [Parameter]
+    public EventCallback OnDismiss { get; set; }
+
+    private Task Reprendre() => OnRetry.InvokeAsync();
+
+    private Task Fermer() => OnDismiss.InvokeAsync();
+}

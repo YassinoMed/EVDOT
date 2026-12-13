@@ -6,8 +6,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="MediaLib, la médiathèque de votre établissement." />
     <base href="/" />
+    <link rel="stylesheet" href="lib/lenis/lenis.css" />
     <link rel="stylesheet" href="css/app.css" />
     <link rel="icon" href="data:," />
+    <script>
+        // Avoid a flash of un-animated content: hide only when motion will run.
+        (function () {
+            if (window.matchMedia
+                && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+                document.documentElement.classList.add('motion-enabled');
+            }
+        })();
+    </script>
     <HeadOutlet />
 </head>
 
@@ -16,6 +26,10 @@
         <Routes />
     </CascadingAuthenticationState>
     <script src="js/theme.js"></script>
+    <script src="lib/gsap/gsap.min.js"></script>
+    <script src="lib/gsap/ScrollTrigger.min.js"></script>
+    <script src="lib/lenis/lenis.min.js"></script>
+    <script src="js/motion.js"></script>
     <script src="_framework/blazor.web.js"></script>
 </body>
 

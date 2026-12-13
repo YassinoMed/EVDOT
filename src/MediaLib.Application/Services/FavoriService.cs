@@ -1,5 +1,6 @@
 namespace MediaLib.Application.Services;
 
+using MediaLib.Application.Observabilite;
 using MediaLib.Application.Ports;
 using MediaLib.Domain;
 using MediaLib.Domain.Entities;
@@ -70,6 +71,7 @@ public sealed class FavoriService : IFavoriService
             .AjouterAsync(new Favori(0, utilisateurId, livreId, _clock.UtcNow), ct)
             .ConfigureAwait(false);
         await _uow.EnregistrerAsync(ct).ConfigureAwait(false);
+        MetriquesMetier.FavoriAjoute();
         return Resultat<bool>.Succes(true);
     }
 

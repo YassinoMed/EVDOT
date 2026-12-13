@@ -11,7 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\MediaLib.Shared\MediaLib.Shared.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" VersionOverride="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" />
   </ItemGroup>
 
 </Project>

@@ -3,46 +3,101 @@
 
 <PageTitle>MediaLib — Votre médiathèque</PageTitle>
 
-<section class="hero">
+<section class="hero hero--cinematic" data-motion-hero data-parallax-section>
+    <span class="hero__aurora" aria-hidden="true"></span>
+
     <div class="hero__content">
-        <p class="eyebrow">Médiathèque collective</p>
-        <h1>Des livres à découvrir, des histoires à partager.</h1>
-        <p class="hero__lead">
-            Explorez le catalogue, suivez vos emprunts et gérez les collections depuis
-            une interface simple et accessible.
+        <p class="hero__badge" data-hero-item>
+            <span class="hero__badge-dot" aria-hidden="true"></span>
+            La médiathèque, réinventée
         </p>
-        <div class="hero__actions">
-            <a class="btn btn-primary btn-lg" href="/catalogue">Parcourir le catalogue</a>
-            <a class="btn btn-outline btn-lg" href="/inscription">Créer un compte</a>
+
+        <h1 data-hero-item>Une bibliothèque <em>vivante</em>, à portée de main.</h1>
+
+        <p class="hero__lead" data-hero-item>
+            Explorez les collections, réservez vos prochaines lectures et suivez vos
+            emprunts dans un espace clair, rapide et pensé pour tous.
+        </p>
+
+        <div class="hero__actions" data-hero-item>
+            <a class="btn btn-primary btn-lg" href="/catalogue" data-magnetic>
+                Explorer le catalogue
+                <span aria-hidden="true">→</span>
+            </a>
+            <a class="btn btn-ghost btn-lg" href="/inscription">Créer un compte</a>
         </div>
+
+        <dl class="hero__stats" data-hero-item>
+            <div>
+                <dt>Catalogue</dt>
+                <dd>Temps réel</dd>
+            </div>
+            <div>
+                <dt>Emprunts</dt>
+                <dd>Simplifiés</dd>
+            </div>
+            <div>
+                <dt>Accès</dt>
+                <dd>Sécurisé</dd>
+            </div>
+        </dl>
     </div>
-    <div class="hero__visual" aria-hidden="true">
+
+    <div class="hero__visual" data-motion-visual data-parallax="0.06" aria-hidden="true">
+        <span class="hero__halo"></span>
+
+        <div class="hero__card hero__card--catalogue">
+            <span class="hero__card-label">Catalogue</span>
+            <strong>Disponibilités en direct</strong>
+            <span class="hero__card-meta">Emprunts, réservations, favoris</span>
+        </div>
+
         <div class="book-stack">
             <span class="book book--one"></span>
             <span class="book book--two"></span>
             <span class="book book--three"></span>
         </div>
+
+        <div class="hero__card hero__card--session">
+            <span class="hero__pulse"></span>
+            <span>Session sécurisée</span>
+        </div>
     </div>
 </section>
 
-<section class="feature-grid" aria-labelledby="services-title">
-    <div class="section-heading">
+<section class="feature-grid" aria-labelledby="services-title" data-reveal-group>
+    <div class="section-heading" data-reveal-item>
         <p class="eyebrow">Un service complet</p>
-        <h2 id="services-title"> MediaLib en trois gestes</h2>
+        <h2 id="services-title">MediaLib en trois gestes</h2>
     </div>
-    <article class="feature-card">
+
+    <article class="feature-card" data-reveal-item>
         <span class="feature-card__number" aria-hidden="true">01</span>
         <h3>Trouvez votre prochaine lecture</h3>
         <p>Filtrez les ouvrages par titre, auteur ou catégorie et consultez les disponibilités en temps réel.</p>
     </article>
-    <article class="feature-card">
+
+    <article class="feature-card" data-reveal-item>
         <span class="feature-card__number" aria-hidden="true">02</span>
         <h3>Empruntez en quelques secondes</h3>
         <p>Connectez-vous pour réserver un livre et recevoir une alerte claire en cas de retard.</p>
     </article>
-    <article class="feature-card">
+
+    <article class="feature-card" data-reveal-item>
         <span class="feature-card__number" aria-hidden="true">03</span>
         <h3>Contribuez à la collection</h3>
         <p>Les bibliothécaires et administrateurs disposent d'outils dédiés pour le suivi des collections.</p>
     </article>
+</section>
+
+<section class="closing-cta" data-reveal>
+    <div>
+        <p class="eyebrow">Prêt à tourner la page ?</p>
+        <h2>Votre prochaine histoire commence ici.</h2>
+        <p>Parcourez le catalogue ou créez votre compte pour commencer à emprunter.</p>
+    </div>
+    <a class="btn btn-primary btn-lg" href="/catalogue" data-magnetic>
+        Voir les livres
+        <span aria-hidden="true">→</span>
+    </a>
 </section>

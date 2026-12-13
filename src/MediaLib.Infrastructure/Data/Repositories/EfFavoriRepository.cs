@@ -32,6 +32,9 @@ public sealed class EfFavoriRepository : IFavoriRepository
             .Where(favori => favori.UtilisateurId == utilisateurId)
             .ToListAsync(ct);
 
+    public Task<List<Favori>> ListerTousAsync(CancellationToken ct = default) =>
+        _db.Favoris.AsNoTracking().ToListAsync(ct);
+
     public Task<int> CompterParUtilisateurAsync(
         string utilisateurId,
         CancellationToken ct = default) =>

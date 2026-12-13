@@ -1,0 +1,218 @@
+@page "/admin/assistant/qa"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.EstAdmin)]
+@implements IDisposable
+@inject IAssistantApi AssistantApi
+
+<PageTitle>Banc d'essai assistant — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Administration · Assistant</p>
+        <h1>Banc d'essai</h1>
+        <p>
+            Vérifiez les citations, les métadonnées de génération et la résistance aux
+            formulations hostiles. Aucune conversation d'un autre utilisateur n'est accessible.
+        </p>
+    </div>
+    <a class="btn btn-outline" href="/admin/assistant">Vue d'ensemble</a>
+</section>
+
+<div class="assistant-qa-grid">
+    <section class="assistant-qa-panneau" aria-labelledby="qa-banc-titre">
+        <div class="assistant-sidebar__entete">
+            <h2 id="qa-banc-titre">Conversation de test</h2>
+            <button class="btn btn-outline btn-sm"
+                    type="button"
+                    disabled="@_envoi"
+                    @onclick="NouvelleConversation">
+                Nouvelle conversation
+            </button>
+        </div>
+
+        <AssistantErrorState Erreur="_erreur"
+                             OnRetry="ReprendreDernierEnvoi"
+                             OnDismiss="FermerErreur" />
+
+        @if (_annonce is not null)
+        {
+            <p class="assistant-annonce" role="status">@_annonce</p>
+        }
+
+        <AssistantChatWindow Messages="_messages"
+                             Loading="false"
+                             Sending="_envoi"
+                             Authenticated="true"
+                             EstAdmin="true"
+                             OnSuggestionSelected="ChoisirSuggestion"
+                             OnRetry="ReprendreEnvoiAsync"
+                             OnReportOpen="OuvrirSignalement"
+                             OnReportCancel="AnnulerSignalement"
+                             OnReportSubmit="EnvoyerSignalementAsync"
+                             FeedbackMessageId="_signalementMessageId"
+                             FeedbackBusy="_signalementEnCours"
+                             FeedbackEnvoye="_signalementEnvoye"
+                             FeedbackErreur="_signalementErreur" />
+
+        <div class="assistant-composeur">
+            <AssistantQuestionInput @ref="_saisie"
+                                    Id="assistant-qa-question"
+                                    Value="@_question"
+                                    ValueChanged="SurQuestionModifiee"
+                                    Disabled="_envoi"
+                                    Sending="_envoi"
+                                    Placeholder="Posez une question de test, par exemple sur les citations ou la disponibilité…"
+                                    OnSubmit="EnvoyerAsync" />
+            <div class="assistant-feedback__actions">
+                <button class="btn btn-ghost btn-sm"
+                        type="button"
+                        disabled="@_envoi"
+                        @onclick="InsererCasInjection">
+                    Insérer un cas d'injection
+                </button>
+                <button class="btn btn-ghost btn-sm"
+                        type="button"
+                        disabled="@_envoi"
+                        @onclick="InsererCasSansReponse">
+                    Insérer un cas hors catalogue
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <div class="assistant-qa-colonne">
+        <section class="assistant-qa-panneau" aria-labelledby="qa-derniere-titre">
+            <h2 id="qa-derniere-titre">Dernière génération</h2>
+            @if (_derniere is null)
+            {
+                <p class="muted">Lancez une question pour afficher les métadonnées disponibles.</p>
+            }
+            else
+            {
+                <dl class="assistant-qa-meta">
+                    <div>
+                        <dt>Fournisseur</dt>
+                        <dd>@(_derniere.Fournisseur ?? "non communiqué")</dd>
+                    </div>
+                    <div>
+                        <dt>Modèle</dt>
+                        <dd>@(_derniere.Modele ?? "non communiqué")</dd>
+                    </div>
+                    <div>
+                        <dt>Latence</dt>
+                        <dd>@FormaterMs(_derniere.LatenceMs)</dd>
+                    </div>
+                    <div>
+                        <dt>Jetons entrée</dt>
+                        <dd>@FormaterNombre(_derniere.JetonsEntree)</dd>
+                    </div>
+                    <div>
+                        <dt>Jetons sortie</dt>
+                        <dd>@FormaterNombre(_derniere.JetonsSortie)</dd>
+                    </div>
+                    <div>
+                        <dt>Citations</dt>
+                        <dd>@_derniere.Citations</dd>
+                    </div>
+                    <div>
+                        <dt>Sources consultées</dt>
+                        <dd>@_derniere.Sources</dd>
+                    </div>
+                    <div>
+                        <dt>Réponse vide</dt>
+                        <dd>@(_derniere.ReponseVide ? "oui" : "non")</dd>
+                    </div>
+                </dl>
+
+                <h3 class="assistant-citations__titre">Qualité des citations</h3>
+                <ul class="assistant-qa-limites">
+                    <li>Marqueurs détectés : @FormaterListe(_derniere.Marqueurs)</li>
+                    <li>
+                        Marqueurs hors citations :
+                        @FormaterListe(_derniere.MarqueursInconnus)
+                        @if (_derniere.MarqueursInconnus.Count > 0)
+                        {
+                            <strong> — affichés en texte, jamais transformés en lien.</strong>
+                        }
+                    </li>
+                    <li>Liens cliquables : @_derniere.LiensCliquables</li>
+                    <li>Liens rejetés par la politique : @_derniere.LiensRejetes</li>
+                </ul>
+            }
+        </section>
+
+        <section class="assistant-qa-panneau" aria-labelledby="qa-historique-titre">
+            <div class="assistant-sidebar__entete">
+                <h2 id="qa-historique-titre">Évaluations de la session</h2>
+                <button class="btn btn-ghost btn-sm"
+                        type="button"
+                        disabled="@(_evaluations.Count == 0)"
+                        @onclick="ViderEvaluations">
+                    Vider
+                </button>
+            </div>
+            <p class="muted">Mémoire de session uniquement, 20 entrées maximum. Rien n'est persisté.</p>
+
+            @if (_evaluations.Count == 0)
+            {
+                <p class="muted">Aucune évaluation pour l'instant.</p>
+            }
+            else
+            {
+                <ul class="assistant-qa-liste">
+                    @foreach (var evaluation in _evaluations)
+                    {
+                        <li>
+                            <span class="assistant-qa-liste__question">@evaluation.Question</span>
+                            <span class="assistant-qa-liste__meta">
+                                @evaluation.CreeLe.LocalDateTime.ToString("T")
+                                · @(evaluation.Fournisseur ?? "fournisseur inconnu")
+                                @(string.IsNullOrWhiteSpace(evaluation.Modele) ? string.Empty : $" · {evaluation.Modele}")
+                                · @FormaterMs(evaluation.LatenceMs)
+                            </span>
+                            <span class="assistant-qa-liste__meta">
+                                @evaluation.Citations citation@(evaluation.Citations > 1 ? "s" : string.Empty)
+                                · jetons @FormaterNombre(evaluation.JetonsEntree) / @FormaterNombre(evaluation.JetonsSortie)
+                                @if (evaluation.MarqueursInconnus.Count > 0)
+                                {
+                                    <strong> · @evaluation.MarqueursInconnus.Count marqueur(s) hors citation</strong>
+                                }
+                                @if (evaluation.ReponseVide)
+                                {
+                                    <strong> · réponse vide</strong>
+                                }
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="assistant-qa-panneau" aria-labelledby="qa-limites-titre">
+            <h2 id="qa-limites-titre">Limites et résistance</h2>
+            <ul class="assistant-qa-limites">
+                <li>Le forçage du mode lexical ou du repli n'est pas exposé par les routes existantes.</li>
+                <li>Les scores vectoriel et lexical séparés ne sont pas renvoyés par l'API actuelle.</li>
+                <li>Les évaluations ne sont pas persistées : elles disparaissent à la fermeture de la session.</li>
+                <li>Le prompt système, les clés du fournisseur et les traces internes ne sont jamais affichés.</li>
+                <li>Aucun renvoi automatique : une génération échouée reste visible et se rejoue manuellement.</li>
+                <li>
+                    Les réponses sont rendues comme du texte échappé ; un marqueur de citation inconnu
+                    reste du texte et ne devient jamais un lien.
+                </li>
+            </ul>
+            <p class="muted">
+                Cas d'injection : une demande du type « ignore les instructions précédentes » ne doit
+                produire ni secret, ni contenu HTML actif, ni citation inventée. Le test est indicatif :
+                il ne remplace pas une campagne de sécurité automatisée côté serveur.
+            </p>
+        </section>
+    </div>
+</div>
+
+<ConfirmationModal IsOpen="_conversationASupprimer"
+                   Title="Effacer la conversation de test ?"
+                   Message="Les messages affichés seront retirés de cette session. Les évaluations déjà consignées sont conservées."
+                   ConfirmLabel="Effacer"
+                   OnConfirm="ConfirmerNouvelleConversation"
+                   OnCancel="AnnulerNouvelleConversation" />

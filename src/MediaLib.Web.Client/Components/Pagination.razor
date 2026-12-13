@@ -5,10 +5,14 @@
 <nav class="pagination" aria-label="Pagination">
     @for (int p = 1; p <= TotalPages; p++)
     {
+        var numero = p; // capture locale : la variable de boucle `for` est partagée entre itérations
+        var pageCourante = numero == Page;
         <a href="#"
-           class="page-link @(p == Page ? "active" : "")"
-           @onclick="() => OnPageChanged.InvokeAsync(p)">
-            @p
+           class="page-link @(pageCourante ? "active" : "")"
+           aria-label="Page @numero"
+           aria-current="@(pageCourante ? "page" : null)"
+           @onclick="() => OnPageChanged.InvokeAsync(numero)">
+            @numero
         </a>
     }
 </nav>

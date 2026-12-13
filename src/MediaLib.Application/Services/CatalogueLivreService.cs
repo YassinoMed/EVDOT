@@ -1,5 +1,6 @@
 namespace MediaLib.Application.Services;
 
+using MediaLib.Application.Observabilite;
 using MediaLib.Application.Ports;
 using MediaLib.Domain;
 using MediaLib.Domain.Entities;
@@ -126,6 +127,7 @@ public sealed class CatalogueLivreService : ILivreService
 
         await _uow.Livres.AjouterAsync(livre, ct);
         await _uow.EnregistrerAsync(ct);
+        MetriquesMetier.LivreCree();
 
         return await ObtenirAsync(livre.Id, ct);
     }

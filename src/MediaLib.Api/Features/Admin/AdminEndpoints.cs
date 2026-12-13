@@ -85,6 +85,34 @@ public static class AdminEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        groupe.MapDelete("/{id}", async (
+                string id,
+                IAdminService service,
+                HttpContext context,
+                CancellationToken ct) =>
+            {
+                var utilisateurIdCourant = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (utilisateurIdCourant is null)
+                {
+                    return TypedResults.Unauthorized();
+                }
+
+                var resultat = await service
+                    .SupprimerAsync(id, utilisateurIdCourant, ct)
+                    .ConfigureAwait(false);
+                return resultat.EstSucces
+                    ? TypedResults.NoContent()
+                    : resultat.Erreur!.Problem(context);
+            })
+            .WithName("SupprimerUtilisateur")
+            .WithSummary("Supprimer un compte (Admin)")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         return app;
     }
 }

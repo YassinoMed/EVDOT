@@ -14,8 +14,11 @@ public class Program
     public static async Task Main(string[] args)
     {
         var builder = WebAssemblyHostBuilder.CreateDefault(args);
-        builder.RootComponents.Add<App>("#app");
-        builder.RootComponents.Add<HeadOutlet>("head::after");
+        // Blazor Web App (mode Auto) : aucun RootComponents ici. En mode Web App, le runtime
+        // WASM reprend les composants racines marqués dans le HTML par le SSR (<!--Blazor:...-->).
+        // Un « RootComponents.Add<App>("#app") » (template WASM autonome) ferait planter le
+        // démarrage WASM avec « Could not find any element matching selector '#app' », le
+        // document racine (MediaLib.Web/Components/App.razor) ne contenant pas d'élément #app.
 
         builder.Services.AddScoped(_ => new HttpClient
         {
@@ -44,6 +47,7 @@ public class Program
         builder.Services.AddScoped<IEmpruntsApi, EmpruntsApi>();
         builder.Services.AddScoped<IAdminApi, AdminApi>();
         builder.Services.AddScoped<IAuthApi, AuthApi>();
+        builder.Services.AddScoped<IWorkflowApi, WorkflowApi>();
         builder.Services.AddScoped<IReservationsApi, ReservationsApi>();
         builder.Services.AddScoped<INotificationsApi, NotificationsApi>();
         builder.Services.AddScoped<IAmendesApi, AmendesApi>();
@@ -54,6 +58,7 @@ public class Program
         builder.Services.AddScoped<ICompteApi, CompteApi>();
         builder.Services.AddScoped<IJournalAuditApi, JournalAuditApi>();
         builder.Services.AddScoped<IMaintenanceApi, MaintenanceApi>();
+        builder.Services.AddScoped<IAssistantApi, AssistantApi>();
         builder.Services.AddScoped<IBffBrowserClient, BffBrowserClient>();
 
         await builder.Build().RunAsync();

@@ -1,9 +1,10 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
 namespace MediaLib.Web.Client.Api;
 
-public sealed class BffBrowserClient(IJSRuntime jsRuntime) : IBffBrowserClient, IAsyncDisposable
+public sealed class BffBrowserClient(IJSRuntime jsRuntime, NavigationManager navigation) : IBffBrowserClient, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private IJSObjectReference? _module;
@@ -53,18 +54,22 @@ public sealed class BffBrowserClient(IJSRuntime jsRuntime) : IBffBrowserClient, 
         string? body,
         CancellationToken cancellationToken)
     {
+        // Import résolu depuis la racine de l'application : en rendu interactif serveur (Blazor Auto,
+        // première visite avant le passage en WASM), un chemin relatif (« ./js/bff.js ») résoudrait
+        // contre l'URL de la page courante (ex. /connexion/js/bff.js → 404) et ferait échouer
+        // la connexion avec une JSException. BaseUri se termine toujours par « / ».
         _module ??= await jsRuntime.InvokeAsync<IJSObjectReference>(
             "import",
             cancellationToken,
-            "./js/bff.js");
+            navigation.ToAbsoluteUri("js/bff.js").ToString());
 
-        var json = await _module.InvokeAsync<string>(
+        // Le module JavaScript renvoie déjà un objet { ok, status, body }.
+        // Le lire comme une string provoque une JSException après la réponse HTTP,
+        // notamment lors du premier rendu interactif serveur.
+        var result = await _module.InvokeAsync<BffBrowserResult>(
             operation,
             cancellationToken,
             body);
-
-        var result = JsonSerializer.Deserialize<BffBrowserResult>(json, JsonOptions)
-            ?? throw new JsonException("Réponse BFF invalide.");
 
         if (!result.Ok)
         {

@@ -124,16 +124,13 @@ public sealed class BffProxy(
             }
         }
 
-        if (context.Request.Headers.TryGetValue("Accept", out var accept))
+        if (context.Request.Headers.TryGetValue("Accept", out var accept)
+            && !StringValues.IsNullOrEmpty(accept))
         {
-            request.Headers.Accept.Clear();
-            foreach (var value in accept)
-            {
-                if (!string.IsNullOrWhiteSpace(value))
-                {
-                    request.Headers.Accept.Add(MediaTypeWithQualityHeaderValue.Parse(value));
-                }
-            }
+            // Forward the raw header: browsers send a comma-separated list
+            // (image/jxl,image/avif,...), which MediaTypeWithQualityHeaderValue.Parse
+            // rejects for the whole value and used to turn every image request into a 500.
+            request.Headers.TryAddWithoutValidation("Accept", accept.ToArray());
         }
 
         if (!string.IsNullOrWhiteSpace(accessToken))

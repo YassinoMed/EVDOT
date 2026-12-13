@@ -1,5 +1,6 @@
 namespace MediaLib.Application.Services;
 
+using MediaLib.Application.Observabilite;
 using MediaLib.Application.Ports;
 using MediaLib.Domain;
 using MediaLib.Domain.Entities;
@@ -10,12 +11,18 @@ public sealed class ReservationService : IReservationService
     private readonly IUnitOfWork _uow;
     private readonly IUtilisateurRepository _utilisateurs;
     private readonly IClock _clock;
+    private readonly ITransactionManager _transactions;
 
-    public ReservationService(IUnitOfWork uow, IUtilisateurRepository utilisateurs, IClock clock)
+    public ReservationService(
+        IUnitOfWork uow,
+        IUtilisateurRepository utilisateurs,
+        IClock clock,
+        ITransactionManager transactions)
     {
         _uow = uow;
         _utilisateurs = utilisateurs;
         _clock = clock;
+        _transactions = transactions;
     }
 
     public async Task<Resultat<ReservationDto>> CreerAsync(
@@ -64,23 +71,40 @@ public sealed class ReservationService : IReservationService
             return Resultat<ReservationDto>.Echec(ErreursMetier.LimiteReservationsAtteinte);
         }
 
-        var creation = Reservation.Creer(dto.LivreId, utilisateurId, _clock.UtcNow);
-        if (!creation.EstSucces)
+        // Transaction sérialisable : le rang FIFO dépend du comptage des réservations
+        // antérieures — deux créations simultanées doivent se voir mutuellement
+        // (sinon les deux obtiennent le rang 1, cf. test CirculationConcurrenceTests).
+        await using var portee = await _transactions
+            .BeginSerializableTransactionAsync(ct)
+            .ConfigureAwait(false);
+        try
         {
-            return Resultat<ReservationDto>.Echec(creation.Erreur!);
-        }
+            var creation = Reservation.Creer(dto.LivreId, utilisateurId, _clock.UtcNow);
+            if (!creation.EstSucces)
+            {
+                await portee.RollbackAsync(ct).ConfigureAwait(false);
+                return Resultat<ReservationDto>.Echec(creation.Erreur!);
+            }
 
-        var reservation = creation.Valeur!;
-        if (livre.NombreDisponibles > 0)
+            var reservation = creation.Valeur!;
+            if (livre.NombreDisponibles > 0)
+            {
+                reservation.MarquerDisponible(_clock.UtcNow);
+            }
+
+            await _uow.Reservations.AjouterAsync(reservation, ct).ConfigureAwait(false);
+            await _uow.EnregistrerAsync(ct).ConfigureAwait(false);
+            await portee.CommitAsync(ct).ConfigureAwait(false);
+            MetriquesMetier.ReservationCreee();
+
+            return Resultat<ReservationDto>.Succes(
+                await MapperAsync(reservation, livre, utilisateurId, ct).ConfigureAwait(false));
+        }
+        catch
         {
-            reservation.MarquerDisponible(_clock.UtcNow);
+            await portee.RollbackAsync(ct).ConfigureAwait(false);
+            throw;
         }
-
-        await _uow.Reservations.AjouterAsync(reservation, ct).ConfigureAwait(false);
-        await _uow.EnregistrerAsync(ct).ConfigureAwait(false);
-
-        return Resultat<ReservationDto>.Succes(
-            await MapperAsync(reservation, livre, utilisateurId, ct).ConfigureAwait(false));
     }
 
     public async Task<Resultat<bool>> AnnulerAsync(
@@ -106,6 +130,7 @@ public sealed class ReservationService : IReservationService
 
         await PromouvoirSuivanteSiNecessaireAsync(reservation, ct).ConfigureAwait(false);
         await _uow.EnregistrerAsync(ct).ConfigureAwait(false);
+        MetriquesMetier.ReservationAnnulee();
         return Resultat<bool>.Succes(true);
     }
 
@@ -196,7 +221,10 @@ public sealed class ReservationService : IReservationService
         return toutes.Count(item =>
             item.LivreId == livreId
             && item.Statut == StatutReservation.EnAttente
-            && item.DateCreation < reservation.DateCreation) + 1;
+            && (item.DateCreation < reservation.DateCreation
+                // Départage par Id : deux réservations créées dans la même horloge (concurrence)
+                // doivent obtenir des rangs distincts, alignés sur l'ordre FIFO faisant foi (par Id).
+                || (item.DateCreation == reservation.DateCreation && item.Id < reservation.Id))) + 1;
     }
 
     private async Task<ReservationDto> MapperAsync(

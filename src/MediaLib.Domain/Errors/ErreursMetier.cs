@@ -139,6 +139,10 @@ public sealed record ErreurMetier(string Code, string Titre, string Detail, int 
     public static readonly ErreurMetier AvisDejaModere = new(
         "avis-deja-modere", "Avis déjà modéré", "Cet avis a déjà été approuvé ou refusé.", 409);
 
+    public static readonly ErreurMetier AutoSuppressionInterdite = new(
+        "auto-suppression-interdite", "Auto-suppression interdite",
+        "Vous ne pouvez pas supprimer votre propre compte.", 409);
+
     public static readonly ErreurMetier ExemplaireIntrouvable = new(
         "exemplaire-introuvable", "Exemplaire introuvable", "L'exemplaire demandé n'existe pas.", 404);
 
@@ -197,6 +201,86 @@ public sealed record ErreurMetier(string Code, string Titre, string Detail, int 
     public static readonly ErreurMetier OperationImpossible = new(
         "operation-impossible", "Opération impossible",
         "Cette opération n'est pas possible dans l'état actuel des données.", 409);
+
+    public static readonly ErreurMetier WorkflowActiveNonModifiable = new(
+        "workflow-actif-non-modifiable", "Workflow actif non modifiable",
+        "Un workflow actif ne peut pas être modifié : désactivez-le ou créez une nouvelle version.", 409);
+
+    public static readonly ErreurMetier WorkflowDejaActive = new(
+        "workflow-deja-actif", "Workflow déjà actif",
+        "Ce workflow est déjà actif.", 409);
+
+    public static readonly ErreurMetier WorkflowNonActive = new(
+        "workflow-non-actif", "Workflow non actif",
+        "Seul un workflow actif peut être désactivé.", 409);
+
+    public static readonly ErreurMetier WorkflowGrapheInvalide = new(
+        "workflow-graphe-invalide", "Graphe de workflow invalide",
+        "Le graphe du workflow ne respecte pas les règles de validation.", 400);
+
+    public static readonly ErreurMetier WorkflowIntrouvable = new(
+        "workflow-introuvable", "Workflow introuvable",
+        "Le workflow demandé n'existe pas.", 404);
+
+    public static readonly ErreurMetier WorkflowRunIntrouvable = new(
+        "workflow-run-introuvable", "Exécution introuvable",
+        "L'exécution de workflow demandée n'existe pas.", 404);
+
+    public static readonly ErreurMetier WorkflowRunDejaTermine = new(
+        "workflow-run-deja-termine", "Exécution déjà terminée",
+        "Cette exécution de workflow est déjà terminée.", 409);
+
+    public static readonly ErreurMetier WorkflowApprobationIntrouvable = new(
+        "workflow-approbation-introuvable", "Approbation introuvable",
+        "La demande d'approbation demandée n'existe pas.", 404);
+
+    public static readonly ErreurMetier WorkflowApprobationDejaTraitee = new(
+        "workflow-approbation-deja-traitee", "Approbation déjà traitée",
+        "Cette demande d'approbation a déjà été traitée ou expirée.", 409);
+
+    public static readonly ErreurMetier WorkflowApprobationNonExpiree = new(
+        "workflow-approbation-non-expiree", "Approbation non expirée",
+        "La fenêtre d'expiration de cette approbation n'est pas dépassée.", 409);
+
+    public static readonly ErreurMetier WorkflowOutboxDejaTraitee = new(
+        "workflow-outbox-deja-traitee", "Message d'outbox déjà traité",
+        "Ce message d'outbox a déjà été traité.", 409);
+
+    public static readonly ErreurMetier WorkflowCleDejaUtilisee = new(
+        "workflow-cle-deja-utilisee", "Clé de workflow déjà utilisée",
+        "Un workflow existe déjà avec cette clé.", 409);
+
+    public static readonly ErreurMetier AssistantQuestionInvalide = new(
+        "assistant-requete-invalide", "Question invalide",
+        "La question doit contenir entre 1 et 2000 caractères valides.", 400);
+
+    public static readonly ErreurMetier AssistantConversationIntrouvable = new(
+        "assistant-conversation-introuvable", "Conversation introuvable",
+        "La conversation demandée n'existe pas.", 404);
+
+    public static readonly ErreurMetier AssistantMessageIntrouvable = new(
+        "assistant-message-introuvable", "Message introuvable",
+        "Le message demandé n'existe pas.", 404);
+
+    public static readonly ErreurMetier AssistantSignalementIntrouvable = new(
+        "assistant-signalement-introuvable", "Signalement introuvable",
+        "Le signalement demandé n'existe pas.", 404);
+
+    public static readonly ErreurMetier AssistantSignalementDejaTraite = new(
+        "assistant-signalement-deja-traite", "Signalement déjà traité",
+        "Ce signalement a déjà été traité.", 409);
+
+    public static readonly ErreurMetier AssistantLimiteConversations = new(
+        "assistant-limite-conversations", "Limite de conversations atteinte",
+        "Vous avez atteint le nombre maximum de conversations. Supprimez-en une pour continuer.", 409);
+
+    public static readonly ErreurMetier AssistantQuotaJournalier = new(
+        "assistant-quota-journalier", "Quota journalier atteint",
+        "Vous avez atteint la limite de questions à l'assistant pour aujourd'hui. Réessayez demain.", 429);
+
+    public static readonly ErreurMetier AssistantIndisponible = new(
+        "assistant-indisponible", "Assistant indisponible",
+        "Le service d'assistance est momentanément indisponible. Réessayez plus tard.", 503);
 }
 
 /// <summary>Erreurs métier courantes et fabriques associées.</summary>
@@ -279,6 +363,46 @@ public static class ErreursMetier
     public static ErreurMetier SauvegardeImpossible => ErreurMetier.SauvegardeImpossible;
 
     public static ErreurMetier OperationImpossible => ErreurMetier.OperationImpossible;
+
+    public static ErreurMetier WorkflowActiveNonModifiable => ErreurMetier.WorkflowActiveNonModifiable;
+
+    public static ErreurMetier WorkflowDejaActive => ErreurMetier.WorkflowDejaActive;
+
+    public static ErreurMetier WorkflowNonActive => ErreurMetier.WorkflowNonActive;
+
+    public static ErreurMetier WorkflowGrapheInvalide => ErreurMetier.WorkflowGrapheInvalide;
+
+    public static ErreurMetier WorkflowIntrouvable => ErreurMetier.WorkflowIntrouvable;
+
+    public static ErreurMetier WorkflowRunIntrouvable => ErreurMetier.WorkflowRunIntrouvable;
+
+    public static ErreurMetier WorkflowRunDejaTermine => ErreurMetier.WorkflowRunDejaTermine;
+
+    public static ErreurMetier WorkflowApprobationIntrouvable => ErreurMetier.WorkflowApprobationIntrouvable;
+
+    public static ErreurMetier WorkflowApprobationDejaTraitee => ErreurMetier.WorkflowApprobationDejaTraitee;
+
+    public static ErreurMetier WorkflowApprobationNonExpiree => ErreurMetier.WorkflowApprobationNonExpiree;
+
+    public static ErreurMetier WorkflowOutboxDejaTraitee => ErreurMetier.WorkflowOutboxDejaTraitee;
+
+    public static ErreurMetier WorkflowCleDejaUtilisee => ErreurMetier.WorkflowCleDejaUtilisee;
+
+    public static ErreurMetier AssistantQuestionInvalide => ErreurMetier.AssistantQuestionInvalide;
+
+    public static ErreurMetier AssistantConversationIntrouvable => ErreurMetier.AssistantConversationIntrouvable;
+
+    public static ErreurMetier AssistantMessageIntrouvable => ErreurMetier.AssistantMessageIntrouvable;
+
+    public static ErreurMetier AssistantSignalementIntrouvable => ErreurMetier.AssistantSignalementIntrouvable;
+
+    public static ErreurMetier AssistantSignalementDejaTraite => ErreurMetier.AssistantSignalementDejaTraite;
+
+    public static ErreurMetier AssistantLimiteConversations => ErreurMetier.AssistantLimiteConversations;
+
+    public static ErreurMetier AssistantQuotaJournalier => ErreurMetier.AssistantQuotaJournalier;
+
+    public static ErreurMetier AssistantIndisponible => ErreurMetier.AssistantIndisponible;
 
     public static ErreurMetier ExemplairesInvalide => new(
         "exemplaires-invalide",

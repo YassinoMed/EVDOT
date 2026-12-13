@@ -18,7 +18,7 @@
             @onclick="FermerMenu"></button>
 }
 
-<aside class="sidebar @(_menuOuvert ? "sidebar--open" : string.Empty)" id="primary-navigation">
+<aside class="sidebar @(_menuOuvert ? "sidebar--open" : string.Empty)" id="primary-navigation" data-lenis-prevent>
     <div class="brand">
         <a href="/" class="brand-link" @onclick="FermerMenu">
             <span class="brand__mark" aria-hidden="true">M</span>
@@ -38,6 +38,7 @@
             <Authorized>
                 <p class="nav__label">Mon espace</p>
                 <NavLink class="nav-link" href="/profil" Match="NavLinkMatch.All" @onclick="FermerMenu">Mon profil</NavLink>
+                <NavLink class="nav-link" href="/assistant" @onclick="FermerMenu">Assistant</NavLink>
                 <NavLink class="nav-link" href="/emprunts/mes-emprunts" @onclick="FermerMenu">Mes emprunts</NavLink>
                 <NavLink class="nav-link" href="/reservations" @onclick="FermerMenu">Mes réservations</NavLink>
                 <NavLink class="nav-link" href="/favoris" @onclick="FermerMenu">Mes favoris</NavLink>
@@ -56,6 +57,7 @@
                 <NavLink class="nav-link" href="/gestion/inventaire" @onclick="FermerMenu">Inventaire</NavLink>
                 <NavLink class="nav-link" href="/gestion/auteurs" @onclick="FermerMenu">Auteurs</NavLink>
                 <NavLink class="nav-link" href="/gestion/categories" @onclick="FermerMenu">Catégories</NavLink>
+                <NavLink class="nav-link" href="/gestion/import" @onclick="FermerMenu">Import CSV</NavLink>
                 <NavLink class="nav-link" href="/gestion/emprunts" @onclick="FermerMenu">Suivi des emprunts</NavLink>
                 <NavLink class="nav-link" href="/gestion/avis" @onclick="FermerMenu">Modération des avis</NavLink>
             </Authorized>
@@ -65,6 +67,8 @@
             <Authorized>
                 <p class="nav__label">Administration</p>
                 <NavLink class="nav-link" href="/admin/utilisateurs" @onclick="FermerMenu">Utilisateurs</NavLink>
+                <NavLink class="nav-link" href="/admin/assistant" @onclick="FermerMenu">Assistant</NavLink>
+                <NavLink class="nav-link" href="/admin/assistant/qa" @onclick="FermerMenu">Banc d'essai assistant</NavLink>
                 <NavLink class="nav-link" href="/admin/workflows" @onclick="FermerMenu">Workflows</NavLink>
                 <NavLink class="nav-link" href="/admin/audit" @onclick="FermerMenu">Journal d'audit</NavLink>
                 <NavLink class="nav-link" href="/admin/maintenance" @onclick="FermerMenu">Maintenance</NavLink>

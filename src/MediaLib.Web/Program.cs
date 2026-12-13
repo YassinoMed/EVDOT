@@ -11,7 +11,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents()
-    .AddInteractiveWebAssemblyComponents();
+    .AddInteractiveWebAssemblyComponents()
+    .AddAuthenticationStateSerialization();
 
 builder.Services.AddDistributedMemoryCache();
 builder.Services.Configure<BffOptions>(builder.Configuration.GetSection(BffOptions.SectionName));
@@ -24,7 +25,8 @@ builder.Services.AddHttpClient("MediaLibApi", (serviceProvider, client) =>
     var baseUrl = options.ApiBaseUrl.TrimEnd('/') + "/";
     client.BaseAddress = new Uri(baseUrl, UriKind.Absolute);
     client.Timeout = TimeSpan.FromSeconds(30);
-});
+})
+.AddStandardResilienceHandler(); // E6 : retries + circuit breaker sur le BFF → API
 
 builder.Services.AddAntiforgery(options =>
 {
@@ -69,6 +71,7 @@ builder.Services.AddScoped<ICategoriesApi, CategoriesApi>();
 builder.Services.AddScoped<IEmpruntsApi, EmpruntsApi>();
 builder.Services.AddScoped<IAdminApi, AdminApi>();
 builder.Services.AddScoped<IAuthApi, AuthApi>();
+builder.Services.AddScoped<IWorkflowApi, WorkflowApi>();
 builder.Services.AddScoped<IReservationsApi, ReservationsApi>();
 builder.Services.AddScoped<INotificationsApi, NotificationsApi>();
 builder.Services.AddScoped<IAmendesApi, AmendesApi>();
@@ -78,10 +81,28 @@ builder.Services.AddScoped<IExemplairesApi, ExemplairesApi>();
 builder.Services.AddScoped<IStatistiquesApi, StatistiquesApi>();
 builder.Services.AddScoped<ICompteApi, CompteApi>();
 builder.Services.AddScoped<IJournalAuditApi, JournalAuditApi>();
+builder.Services.AddScoped<IAssistantApi, AssistantApi>();
 builder.Services.AddScoped<IMaintenanceApi, MaintenanceApi>();
 builder.Services.AddScoped<IBffBrowserClient, BffBrowserClient>();
 
 var app = builder.Build();
+
+// E6-3 : en-têtes de sécurité côté hôte Web. La CSP reste en report-only (SECURITY.md S-02)
+// tant qu'elle n'a pas été observée sans violation : policy compatible Blazor Auto
+// (WebCIL + SignalR), aucun changement de comportement bloquant.
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    context.Response.Headers["Content-Security-Policy-Report-Only"] =
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; " +
+        "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; " +
+        "connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+
+    await next().ConfigureAwait(false);
+});
 
 if (app.Environment.IsDevelopment())
 {
@@ -101,6 +122,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapBffEndpoints();
+app.MapAuthExternesBff();
 app.Map("/api/{**path}", (HttpContext context, BffProxy proxy) => proxy.ForwardAsync(context));
 
 app.MapRazorComponents<App>()

@@ -1,0 +1,359 @@
+@page "/admin/workflows"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.EstAdmin)]
+@inject IWorkflowApi WorkflowApi
+
+<PageTitle>Workflows — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Administration</p>
+        <h1>Workflows</h1>
+        <p>Créez, activez et pilotez les workflows de la médiathèque.</p>
+    </div>
+    <button class="btn btn-outline" type="button" @onclick="ChargerAsync" disabled="@_chargement">
+        Actualiser
+    </button>
+</section>
+
+@if (_messageSucces is not null)
+{
+    <div class="alert alert--success" role="status" aria-live="polite">@_messageSucces</div>
+}
+@if (_messageErreur is not null)
+{
+    <div class="alert alert--error" role="alert">@_messageErreur</div>
+}
+
+<div class="admin-layout">
+    <section class="management-list" aria-labelledby="workflows-title">
+        <div class="section-heading section-heading--compact">
+            <h2 id="workflows-title">Définitions</h2>
+        </div>
+
+        @if (_chargement)
+        {
+            <div class="page-loading" role="status" aria-live="polite">
+                <span class="spinner" aria-hidden="true"></span>
+                <span>Chargement des workflows…</span>
+            </div>
+            <Skeleton Count="3" />
+        }
+        else if (_workflows.Count == 0)
+        {
+            <div class="state-panel">
+                <h3>Aucun workflow</h3>
+                <p>Créez une première définition ci-dessous.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table">
+                    <caption class="visually-hidden">Définitions de workflow</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Clé</th>
+                            <th scope="col">Nom</th>
+                            <th scope="col">Version</th>
+                            <th scope="col">Déclencheur</th>
+                            <th scope="col">Statut</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var workflow in _workflows)
+                        {
+                            <tr>
+                                <td><strong>@workflow.Cle</strong></td>
+                                <td>@workflow.Nom</td>
+                                <td>@workflow.Version</td>
+                                <td><code>@workflow.Declencheur</code></td>
+                                <td>
+                                    @if (workflow.Statut == "Active")
+                                    {
+                                        <span class="status-badge status-badge--active">Actif</span>
+                                    }
+                                    else if (workflow.Statut == "Desactivee")
+                                    {
+                                        <span class="status-badge status-badge--late">Désactivé</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="status-badge status-badge--pending">Brouillon</span>
+                                    }
+                                </td>
+                                <td class="table-actions">
+                                    <button class="btn btn-outline btn-sm"
+                                            type="button"
+                                            @onclick="() => Selectionner(workflow)">
+                                        Détails
+                                    </button>
+                                    @if (workflow.Statut != "Active")
+                                    {
+                                        <button class="btn btn-primary btn-sm"
+                                                type="button"
+                                                disabled="@_actionEnCours"
+                                                @onclick="() => ActiverAsync(workflow.Id)">
+                                            Activer
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-outline btn-sm"
+                                                type="button"
+                                                disabled="@_actionEnCours"
+                                                @onclick="() => DesactiverAsync(workflow.Id)">
+                                            Désactiver
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    @if (_selectionne is not null)
+    {
+        <section class="management-form" aria-labelledby="workflow-detail-title">
+            <div class="section-heading section-heading--compact">
+                <h2 id="workflow-detail-title">@_selectionne.Cle — pilotage</h2>
+                <button class="btn btn-outline btn-sm" type="button" @onclick="() => _selectionne = null">
+                    Fermer
+                </button>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(_selectionne.Description))
+            {
+                <p>@_selectionne.Description</p>
+            }
+            <div class="field">
+                <label for="workflow-graphe">Graphe JSON</label>
+                <pre id="workflow-graphe" class="code-block"><code>@_selectionne.GrapheJson</code></pre>
+            </div>
+            <div class="field">
+                <label for="workflow-payload">Payload JSON (exécution manuelle)</label>
+                <InputTextArea id="workflow-payload" rows="3" @bind-Value="_payload" />
+            </div>
+            <div class="form-actions">
+                <button class="btn btn-primary"
+                        type="button"
+                        disabled="@(_actionEnCours || _selectionne.Statut != "Active")"
+                        @onclick="ExecuterAsync">
+                    @(_actionEnCours ? "Exécution…" : "Exécuter maintenant")
+                </button>
+                @if (_selectionne.Statut != "Active")
+                {
+                    <small class="muted-text">Activez le workflow pour pouvoir l'exécuter.</small>
+                }
+            </div>
+        </section>
+    }
+
+    <section class="management-form" aria-labelledby="workflow-creation-title">
+        <div class="section-heading section-heading--compact">
+            <h2 id="workflow-creation-title">Nouvelle définition</h2>
+        </div>
+        <EditForm EditContext="_editContext" OnValidSubmit="CreerAsync" FormName="workflow-creation">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="form-grid">
+                <div class="field">
+                    <label for="wf-cle">Clé</label>
+                    <InputText id="wf-cle" @bind-Value="_modele.Cle" placeholder="ex. validation-avis" />
+                </div>
+                <div class="field">
+                    <label for="wf-nom">Nom</label>
+                    <InputText id="wf-nom" @bind-Value="_modele.Nom" />
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="wf-description">Description</label>
+                <InputTextArea id="wf-description" rows="2" @bind-Value="_modele.Description" />
+            </div>
+
+            <div class="field">
+                <label for="wf-declencheur">Déclencheur</label>
+                <InputText id="wf-declencheur" @bind-Value="_modele.Declencheur" placeholder="ex. avis.cree" />
+            </div>
+
+            <div class="field">
+                <label for="wf-graphe">Graphe JSON</label>
+                <InputTextArea id="wf-graphe" rows="6" @bind-Value="_modele.GrapheJson" />
+                <small>Un nœud <code>start</code>, un nœud <code>end</code> atteignable, aucun cycle.</small>
+            </div>
+
+            <div class="form-actions">
+                <button class="btn btn-primary" type="submit" disabled="@_actionEnCours">
+                    @(_actionEnCours ? "Création…" : "Créer le brouillon")
+                </button>
+            </div>
+        </EditForm>
+    </section>
+</div>
+
+@code {
+    private static readonly System.Globalization.CultureInfo Culture =
+        System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    private IReadOnlyList<WorkflowDefinitionDto> _workflows = [];
+    private WorkflowDefinitionDto? _selectionne;
+    private WorkflowFormModel _modele = new();
+    private EditContext _editContext = default!;
+    private string _payload = "{}";
+    private bool _chargement = true;
+    private bool _actionEnCours;
+    private string? _messageSucces;
+    private string? _messageErreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _editContext = new EditContext(_modele);
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _chargement = true;
+        _messageErreur = null;
+        try
+        {
+            _workflows = await WorkflowApi.ListerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service d'administration est momentanément inaccessible.";
+        }
+        finally
+        {
+            _chargement = false;
+        }
+    }
+
+    private void Selectionner(WorkflowDefinitionDto workflow) => _selectionne = workflow;
+
+    private async Task CreerAsync()
+    {
+        _actionEnCours = true;
+        _messageSucces = null;
+        _messageErreur = null;
+        try
+        {
+            var cree = await WorkflowApi.CreerAsync(_modele.ToRequest());
+            _messageSucces = $"Le workflow « {cree.Cle} » a été créé (brouillon).";
+            _modele = new WorkflowFormModel();
+            _editContext = new EditContext(_modele);
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            ApiValidation.Apply(_editContext, exception);
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service d'administration est momentanément inaccessible.";
+        }
+        finally
+        {
+            _actionEnCours = false;
+        }
+    }
+
+    private async Task ActiverAsync(Guid id)
+    {
+        _actionEnCours = true;
+        _messageSucces = null;
+        _messageErreur = null;
+        try
+        {
+            var maj = await WorkflowApi.ActiverAsync(id);
+            _messageSucces = $"Le workflow « {maj.Cle} » est maintenant actif.";
+            if (_selectionne?.Id == id)
+            {
+                _selectionne = maj;
+            }
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service d'administration est momentanément inaccessible.";
+        }
+        finally
+        {
+            _actionEnCours = false;
+        }
+    }
+
+    private async Task DesactiverAsync(Guid id)
+    {
+        _actionEnCours = true;
+        _messageSucces = null;
+        _messageErreur = null;
+        try
+        {
+            var maj = await WorkflowApi.DesactiverAsync(id);
+            _messageSucces = $"Le workflow « {maj.Cle} » est désactivé.";
+            if (_selectionne?.Id == id)
+            {
+                _selectionne = maj;
+            }
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service d'administration est momentanément inaccessible.";
+        }
+        finally
+        {
+            _actionEnCours = false;
+        }
+    }
+
+    private async Task ExecuterAsync()
+    {
+        if (_selectionne is null)
+        {
+            return;
+        }
+
+        _actionEnCours = true;
+        _messageSucces = null;
+        _messageErreur = null;
+        try
+        {
+            await WorkflowApi.ExecuterAsync(
+                _selectionne.Id,
+                new WorkflowExecutionRequest { PayloadJson = string.IsNullOrWhiteSpace(_payload) ? "{}" : _payload });
+            _messageSucces = $"L'exécution du workflow « {_selectionne.Cle} » a été enfilée.";
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service d'administration est momentanément inaccessible.";
+        }
+        finally
+        {
+            _actionEnCours = false;
+        }
+    }
+}

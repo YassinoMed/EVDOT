@@ -32,11 +32,25 @@ public sealed class EfEmpruntRepository : IEmpruntRepository
             emprunt => emprunt.LivreId == livreId && emprunt.DateRetourEffective == null,
             ct);
 
-    public Task<List<Emprunt>> EnRetardAsync(DateTimeOffset maintenant, CancellationToken ct = default) =>
-        _db.Emprunts
+    public async Task<List<Emprunt>> EnRetardAsync(DateTimeOffset maintenant, CancellationToken ct = default)
+    {
+        // Seul « DateRetourEffective == null » est traduisible en SQL sur SQLite ;
+        // la comparaison DateTimeOffset < paramètre est faite en mémoire.
+        var requete = _db.Emprunts
             .AsNoTracking()
-            .Where(emprunt => emprunt.DateRetourEffective == null && emprunt.DateRetourPrevue < maintenant)
-            .ToListAsync(ct);
+            .Where(emprunt => emprunt.DateRetourEffective == null);
+
+        if (_db.Database.IsSqlite())
+        {
+            var liste = await requete.ToListAsync(ct).ConfigureAwait(false);
+            return liste.Where(emprunt => emprunt.DateRetourPrevue < maintenant).ToList();
+        }
+
+        return await requete
+            .Where(emprunt => emprunt.DateRetourPrevue < maintenant)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+    }
 
     public Task<List<Emprunt>> ListeAsync(CancellationToken ct = default) =>
         _db.Emprunts.AsNoTracking().ToListAsync(ct);
@@ -59,10 +73,22 @@ public sealed class EfEmpruntRepository : IEmpruntRepository
     public Task<int> CompterEnCoursAsync(CancellationToken ct = default) =>
         _db.Emprunts.CountAsync(e => e.DateRetourEffective == null, ct);
 
-    public Task<int> CompterEnRetardAsync(DateTimeOffset maintenant, CancellationToken ct = default) =>
-        _db.Emprunts.CountAsync(
-            e => e.DateRetourEffective == null && e.DateRetourPrevue < maintenant,
-            ct);
+    public async Task<int> CompterEnRetardAsync(DateTimeOffset maintenant, CancellationToken ct = default)
+    {
+        // Même raison que EnRetardAsync : la comparaison DateTimeOffset est faite en mémoire sur SQLite.
+        var requete = _db.Emprunts
+            .Where(e => e.DateRetourEffective == null);
+
+        if (_db.Database.IsSqlite())
+        {
+            var liste = await requete.ToListAsync(ct).ConfigureAwait(false);
+            return liste.Count(e => e.DateRetourPrevue < maintenant);
+        }
+
+        return await requete
+            .CountAsync(e => e.DateRetourPrevue < maintenant, ct)
+            .ConfigureAwait(false);
+    }
 
     public async Task<(List<Emprunt> Items, int Total)> RechercherAsync(
         int page,
@@ -71,21 +97,20 @@ public sealed class EfEmpruntRepository : IEmpruntRepository
         DateTimeOffset maintenant,
         CancellationToken ct = default)
     {
-        var requete = _db.Emprunts.AsNoTracking();
-
-        if (enRetard)
-        {
-            requete = requete.Where(e => e.DateRetourEffective == null && e.DateRetourPrevue < maintenant);
-        }
-        else
-        {
-            requete = requete.Where(e => e.DateRetourEffective == null);
-        }
+        // Seul « DateRetourEffective == null » part en SQL : sur SQLite, ni la comparaison
+        // DateTimeOffset < paramètre ni ORDER BY sur DateTimeOffset ne sont traduisibles.
+        var requete = _db.Emprunts
+            .AsNoTracking()
+            .Where(e => e.DateRetourEffective == null);
 
         if (_db.Database.IsSqlite())
         {
-            // SQLite ne traduit pas ORDER BY sur DateTimeOffset : tri et pagination en mémoire.
             var liste = await requete.ToListAsync(ct).ConfigureAwait(false);
+            if (enRetard)
+            {
+                liste = liste.Where(e => e.DateRetourPrevue < maintenant).ToList();
+            }
+
             var triee = liste
                 .OrderBy(e => e.DateRetourPrevue)
                 .ThenBy(e => e.Id)
@@ -93,6 +118,11 @@ public sealed class EfEmpruntRepository : IEmpruntRepository
             return (
                 triee.Skip((page - 1) * taille).Take(taille).ToList(),
                 triee.Count);
+        }
+
+        if (enRetard)
+        {
+            requete = requete.Where(e => e.DateRetourPrevue < maintenant);
         }
 
         var total = await requete.CountAsync(ct).ConfigureAwait(false);

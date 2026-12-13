@@ -309,6 +309,115 @@ public sealed class EfUtilisateurRepository : IUtilisateurRepository
         }
     }
 
+    // ---- Logins externes (Phase 4.5) : table AspNetUserLogins standard d'Identity ----
+
+    public async Task CreerSansMotDePasseAsync(Utilisateur utilisateur, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(utilisateur);
+        var appUser = new AppUser
+        {
+            Id = utilisateur.Id,
+            UserName = utilisateur.Email,
+            Email = utilisateur.Email,
+            Nom = utilisateur.Nom,
+            Prenom = utilisateur.Prenom,
+            DateInscription = utilisateur.DateInscription,
+            Actif = utilisateur.Actif,
+            // E-mail vérifié par le fournisseur (Google id_token / GitHub primary+verified).
+            EmailConfirmed = true,
+            LockoutEnabled = true,
+        };
+
+        var resultat = await _userManager.CreateAsync(appUser).ConfigureAwait(false);
+        if (!resultat.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join("; ", resultat.Errors.Select(erreur => erreur.Description)));
+        }
+    }
+
+    public async Task AjouterLoginAsync(
+        string utilisateurId,
+        string fournisseur,
+        string cleFournisseur,
+        CancellationToken ct = default)
+    {
+        var utilisateur = await TrouverAppUserAsync(utilisateurId).ConfigureAwait(false);
+        var login = new UserLoginInfo(fournisseur, cleFournisseur, fournisseur);
+        var resultat = await _userManager.AddLoginAsync(utilisateur, login).ConfigureAwait(false);
+        if (!resultat.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join("; ", resultat.Errors.Select(erreur => erreur.Description)));
+        }
+    }
+
+    public async Task RetirerLoginAsync(
+        string fournisseur,
+        string cleFournisseur,
+        CancellationToken ct = default)
+    {
+        var proprietaire = await _userManager.FindByLoginAsync(fournisseur, cleFournisseur).ConfigureAwait(false);
+        if (proprietaire is null)
+        {
+            return;
+        }
+
+        var resultat = await _userManager
+            .RemoveLoginAsync(proprietaire, fournisseur, cleFournisseur)
+            .ConfigureAwait(false);
+        if (!resultat.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join("; ", resultat.Errors.Select(erreur => erreur.Description)));
+        }
+    }
+
+    public async Task<IReadOnlyList<(string Fournisseur, string CleFournisseur, string? NomAffiche)>> LoginsAsync(
+        string utilisateurId,
+        CancellationToken ct = default)
+    {
+        var utilisateur = await TrouverAppUserAsync(utilisateurId).ConfigureAwait(false);
+        var logins = await _userManager.GetLoginsAsync(utilisateur).ConfigureAwait(false);
+        return logins
+            .Select(login => (login.LoginProvider, login.ProviderKey, (string?)login.ProviderDisplayName))
+            .ToList();
+    }
+
+    public async Task<(string? UtilisateurId, string? NomAffiche)> TrouverParLoginAsync(
+        string fournisseur,
+        string cleFournisseur,
+        CancellationToken ct = default)
+    {
+        var utilisateur = await _userManager.FindByLoginAsync(fournisseur, cleFournisseur).ConfigureAwait(false);
+        return utilisateur is null ? (null, null) : (utilisateur.Id, null);
+    }
+
+    public async Task<bool> AUnMotDePasseAsync(string utilisateurId, CancellationToken ct = default)
+    {
+        var utilisateur = await TrouverAppUserAsync(utilisateurId).ConfigureAwait(false);
+        return await _userManager.HasPasswordAsync(utilisateur).ConfigureAwait(false);
+    }
+
+    public async Task SupprimerAsync(string utilisateurId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var utilisateur = await TrouverAppUserAsync(utilisateurId).ConfigureAwait(false);
+        var resultat = await _userManager.DeleteAsync(utilisateur).ConfigureAwait(false);
+        if (!resultat.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join("; ", resultat.Errors.Select(erreur => erreur.Description)));
+        }
+    }
+
+    private async Task<AppUser> TrouverAppUserAsync(string utilisateurId)
+    {
+        var utilisateur = await _userManager.FindByIdAsync(utilisateurId).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("L'utilisateur à modifier est introuvable.");
+        return utilisateur;
+    }
+
     private static Utilisateur Mapper(AppUser utilisateur) => new(
         utilisateur.Id,
         utilisateur.Email ?? string.Empty,

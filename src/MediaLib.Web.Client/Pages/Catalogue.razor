@@ -2,6 +2,7 @@
 @rendermode InteractiveAuto
 @inject ILivresApi LivresApi
 @inject ICategoriesApi CategoriesApi
+@inject IReservationsApi ReservationsApi
 
 <PageTitle>Catalogue — MediaLib</PageTitle>
 
@@ -70,10 +71,19 @@ else
         <strong>@_resultat.Total</strong> ouvrage(s) disponible(s)
     </div>
 
-    <section class="book-grid" aria-label="Résultats du catalogue">
+    @if (_reservationSucces is not null)
+    {
+        <div class="alert alert--success" role="status" aria-live="polite">@_reservationSucces</div>
+    }
+    @if (_reservationErreur is not null)
+    {
+        <div class="alert alert--error" role="alert">@_reservationErreur</div>
+    }
+
+    <section class="book-grid" aria-label="Résultats du catalogue" data-reveal-group>
         @foreach (var livre in _resultat.Items)
         {
-            <article class="book-card">
+            <article class="book-card" data-reveal-item>
                 <a class="book-card__cover" href="@($"/livres/{livre.Id}")" tabindex="-1" aria-hidden="true">
                     @if (!string.IsNullOrWhiteSpace(livre.CouvertureUrl))
                     {
@@ -101,9 +111,31 @@ else
                             </div>
                         }
                     </dl>
-                    <span class="availability @(livre.NombreDisponibles > 0 ? "availability--ok" : "availability--unavailable")">
-                        @(livre.NombreDisponibles > 0 ? "Disponible" : "Indisponible")
-                    </span>
+                    <div class="book-card__footer">
+                        <span class="availability @(livre.NombreDisponibles > 0 ? "availability--ok" : "availability--unavailable")">
+                            @(livre.NombreDisponibles > 0 ? "Disponible" : "Indisponible")
+                        </span>
+                        <AuthorizeView>
+                            <Authorized>
+                                <button class="btn btn-sm btn-outline"
+                                        type="button"
+                                        disabled="@(_reservationLivreId == livre.Id)"
+                                        @onclick="() => ReserverAsync(livre)">
+                                    @(_reservationLivreId == livre.Id
+                                        ? "Réservation…"
+                                        : livre.NombreDisponibles > 0
+                                            ? "Réserver"
+                                            : "Réserver (attente)")
+                                </button>
+                            </Authorized>
+                            <NotAuthorized>
+                                <a class="btn btn-sm btn-outline"
+                                   href="@($"/connexion?returnUrl=/livres/{livre.Id}")">
+                                    Réserver
+                                </a>
+                            </NotAuthorized>
+                        </AuthorizeView>
+                    </div>
                 </div>
             </article>
         }
@@ -124,6 +156,9 @@ else
     private const int PageSize = 12;
     private bool _loading = true;
     private string? _errorMessage;
+    private int? _reservationLivreId;
+    private string? _reservationSucces;
+    private string? _reservationErreur;
 
     protected override async Task OnInitializedAsync()
     {
@@ -185,5 +220,32 @@ else
         _categorieId = null;
         _page = 1;
         await ChargerAsync();
+    }
+
+    private async Task ReserverAsync(LivreResume livre)
+    {
+        _reservationLivreId = livre.Id;
+        _reservationSucces = null;
+        _reservationErreur = null;
+
+        try
+        {
+            var reservation = await ReservationsApi.CreerAsync(livre.Id);
+            _reservationSucces = string.Equals(reservation.Statut, "Disponible", StringComparison.OrdinalIgnoreCase)
+                ? $"« {livre.Titre} » réservé ! À retirer avant le {reservation.DateExpiration?.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.CurrentCulture) ?? "bientôt"}."
+                : $"Vous êtes en file d'attente pour « {livre.Titre} » (rang {reservation.Rang}).";
+        }
+        catch (ApiException exception)
+        {
+            _reservationErreur = exception.Detail ?? exception.Title;
+        }
+        catch (HttpRequestException)
+        {
+            _reservationErreur = "Le service des réservations est momentanément inaccessible.";
+        }
+        finally
+        {
+            _reservationLivreId = null;
+        }
     }
 }

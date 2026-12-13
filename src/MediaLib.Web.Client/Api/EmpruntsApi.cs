@@ -11,9 +11,9 @@ public sealed class EmpruntsApi(IBffTransport transport) : BffApiClient(transpor
         int taille = 20,
         CancellationToken cancellationToken = default)
     {
-        var baseUri = uniquementEnRetard ? "/api/emprunts?enRetard=true" : "/api/emprunts";
+        var filtre = uniquementEnRetard ? "enRetard=true&" : string.Empty;
         return GetAsync<PagedResult<EmpruntAdminDto>>(
-            $"{baseUri}&page={page}&taille={taille}",
+            $"/api/emprunts?{filtre}page={page}&taille={taille}",
             cancellationToken);
     }
 

@@ -1,0 +1,44 @@
+@if (Citations.Count > 0 || SourcesSupplementaires.Count > 0)
+{
+    <section class="assistant-citations" aria-label="Sources de la réponse">
+        @if (Citations.Count > 0)
+        {
+            <h3 class="assistant-citations__titre">Sources citées</h3>
+            <div class="assistant-citation-grid">
+                @foreach (var citation in Citations)
+                {
+                    <AssistantCitationCard Citation="citation" />
+                }
+            </div>
+        }
+
+        @if (SourcesSupplementaires.Count > 0)
+        {
+            <details class="assistant-sources-autres">
+                <summary>Autres sources consultées (@SourcesSupplementaires.Count)</summary>
+                <ul>
+                    @foreach (var source in SourcesSupplementaires)
+                    {
+                        <li>@source.Titre <span class="muted">— non citée dans la réponse</span></li>
+                    }
+                </ul>
+            </details>
+        }
+    </section>
+}
+
+@code {
+    [Parameter]
+    public IReadOnlyList<AssistantCitationDto> Citations { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyList<AssistantSourceDto> Sources { get; set; } = [];
+
+    private IReadOnlyList<AssistantSourceDto> SourcesSupplementaires => Sources
+        .Where(source => !Citations.Any(citation =>
+            string.Equals(citation.SourceId, source.SourceId, StringComparison.Ordinal)
+            && string.Equals(citation.Type, source.Type, StringComparison.Ordinal)))
+        .GroupBy(source => (source.Type, source.SourceId))
+        .Select(groupe => groupe.First())
+        .ToList();
+}

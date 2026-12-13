@@ -1,0 +1,93 @@
+<section class="assistant-suggestions" aria-label="Questions suggérées">
+    <h3 class="assistant-suggestions__titre">Pour commencer</h3>
+
+    <div class="assistant-suggestions__groupe">
+        <p class="assistant-suggestions__label">Catalogue</p>
+        <div class="assistant-suggestions__liste">
+            @foreach (var question in Catalogue)
+            {
+                <button class="assistant-suggestion"
+                        type="button"
+                        disabled="@Disabled"
+                        @onclick="() => Choisir(question)">
+                    @question
+                </button>
+            }
+        </div>
+    </div>
+
+    @if (Authenticated)
+    {
+        <div class="assistant-suggestions__groupe">
+            <p class="assistant-suggestions__label">Mon espace</p>
+            <div class="assistant-suggestions__liste">
+                @foreach (var question in Personnel)
+                {
+                    <button class="assistant-suggestion"
+                            type="button"
+                            disabled="@Disabled"
+                            @onclick="() => Choisir(question)">
+                        @question
+                    </button>
+                }
+            </div>
+        </div>
+    }
+
+    @if (EstAdmin)
+    {
+        <div class="assistant-suggestions__groupe">
+            <p class="assistant-suggestions__label">Administration</p>
+            <div class="assistant-suggestions__liste">
+                @foreach (var question in Administration)
+                {
+                    <button class="assistant-suggestion"
+                            type="button"
+                            disabled="@Disabled"
+                            @onclick="() => Choisir(question)">
+                        @question
+                    </button>
+                }
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter]
+    public bool Authenticated { get; set; }
+
+    [Parameter]
+    public bool EstAdmin { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public EventCallback<string> OnSelect { get; set; }
+
+    private static readonly string[] Catalogue =
+    [
+        "Quels livres de science-fiction sont disponibles ?",
+        "Quels romans de Victor Hugo puis-je emprunter ?",
+        "Quelles nouveautés sont disponibles en catégorie Policier ?",
+        "Comment réserver un livre actuellement indisponible ?",
+    ];
+
+    private static readonly string[] Personnel =
+    [
+        "Quels sont mes emprunts en cours ?",
+        "Quand dois-je rendre mes emprunts ?",
+        "Ai-je des amendes à régler ?",
+        "Quels sont mes livres favoris ?",
+    ];
+
+    private static readonly string[] Administration =
+    [
+        "Combien de livres compte le catalogue et combien sont disponibles ?",
+        "Combien d'emprunts sont en retard ?",
+        "Quel est l'état de l'index de l'assistant ?",
+    ];
+
+    private Task Choisir(string question) => OnSelect.InvokeAsync(question);
+}

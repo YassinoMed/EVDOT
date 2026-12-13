@@ -84,4 +84,24 @@ public sealed class AdminService : IAdminService
         await _utilisateurs.DefinirActivationAsync(utilisateurId, true, ct).ConfigureAwait(false);
         return Resultat<bool>.Succes(true);
     }
+
+    public async Task<Resultat<bool>> SupprimerAsync(
+        string utilisateurId,
+        string utilisateurIdCourant,
+        CancellationToken ct = default)
+    {
+        if (string.Equals(utilisateurId, utilisateurIdCourant, StringComparison.Ordinal))
+        {
+            return Resultat<bool>.Echec(ErreurMetier.AutoSuppressionInterdite);
+        }
+
+        if (await _utilisateurs.TrouverParIdAsync(utilisateurId, ct).ConfigureAwait(false) is null)
+        {
+            return Resultat<bool>.Echec(ErreurMetier.UtilisateurIntrouvable);
+        }
+
+        await _refreshTokens.RevoquerTousUtilisateurAsync(utilisateurId, ct).ConfigureAwait(false);
+        await _utilisateurs.SupprimerAsync(utilisateurId, ct).ConfigureAwait(false);
+        return Resultat<bool>.Succes(true);
+    }
 }

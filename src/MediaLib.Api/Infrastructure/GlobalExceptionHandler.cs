@@ -27,6 +27,14 @@ public sealed partial class GlobalExceptionHandler : IExceptionHandler
             return true;
         }
 
+        if (exception is AssistantUnavailableException or AssistantProviderException)
+        {
+            LogFournisseurIndisponible(_logger, exception);
+            var indisponible = ErreurMetier.AssistantIndisponible.Problem(httpContext);
+            await indisponible.ExecuteAsync(httpContext).ConfigureAwait(false);
+            return true;
+        }
+
         LogErreurInterne(_logger, exception);
         var erreur = new ErreurMetier(
             "erreur-interne",
@@ -49,4 +57,10 @@ public sealed partial class GlobalExceptionHandler : IExceptionHandler
         Level = LogLevel.Warning,
         Message = "Conflit de concurrence détecté.")]
     private static partial void LogConflitConcurrence(ILogger logger, Exception exception);
+
+    [LoggerMessage(
+        EventId = 5002,
+        Level = LogLevel.Warning,
+        Message = "Fournisseur d'assistant indisponible (sans détail sensible).")]
+    private static partial void LogFournisseurIndisponible(ILogger logger, Exception exception);
 }

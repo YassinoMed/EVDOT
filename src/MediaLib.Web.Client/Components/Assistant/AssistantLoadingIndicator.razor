@@ -1,0 +1,12 @@
+<div class="assistant-chargement" role="status" aria-live="polite">
+    <span class="spinner" aria-hidden="true"></span>
+    <span>@Label</span>
+</div>
+
+@code {
+    [Parameter]
+    public string Label { get; set; } = "Chargement…";
+
+    [Parameter]
+    public bool Compact { get; set; }
+}

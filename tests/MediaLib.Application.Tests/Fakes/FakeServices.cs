@@ -77,6 +77,7 @@ internal sealed class FakeUtilisateurRepository : IUtilisateurRepository
     private readonly Dictionary<string, Utilisateur> _utilisateursParId = [];
     private readonly Dictionary<string, string> _rolesParUtilisateur = [];
     private readonly Dictionary<string, string> _motsDePasse = [];
+    private readonly Dictionary<(string Fournisseur, string CleFournisseur), string> _logins = [];
     private readonly Dictionary<string, string> _secretsTotp = [];
     private readonly HashSet<string> _deuxFacteursActifs = [];
 
@@ -221,6 +222,82 @@ internal sealed class FakeUtilisateurRepository : IUtilisateurRepository
     {
         _deuxFacteursActifs.Remove(utilisateurId);
         _secretsTotp.Remove(utilisateurId);
+        return Task.CompletedTask;
+    }
+
+    public Task CreerSansMotDePasseAsync(Utilisateur utilisateur, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(utilisateur);
+        _utilisateursParId[utilisateur.Id] = utilisateur;
+        return Task.CompletedTask;
+    }
+
+    public Task AjouterLoginAsync(
+        string utilisateurId,
+        string fournisseur,
+        string cleFournisseur,
+        CancellationToken ct = default)
+    {
+        if (!_utilisateursParId.ContainsKey(utilisateurId))
+        {
+            throw new InvalidOperationException("L'utilisateur à modifier est introuvable.");
+        }
+
+        _logins[(fournisseur, cleFournisseur)] = utilisateurId;
+        return Task.CompletedTask;
+    }
+
+    public Task RetirerLoginAsync(
+        string fournisseur,
+        string cleFournisseur,
+        CancellationToken ct = default)
+    {
+        _logins.Remove((fournisseur, cleFournisseur));
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<(string Fournisseur, string CleFournisseur, string? NomAffiche)>> LoginsAsync(
+        string utilisateurId,
+        CancellationToken ct = default)
+    {
+        if (!_utilisateursParId.ContainsKey(utilisateurId))
+        {
+            throw new InvalidOperationException("L'utilisateur à modifier est introuvable.");
+        }
+
+        IReadOnlyList<(string Fournisseur, string CleFournisseur, string? NomAffiche)> logins = _logins
+            .Where(item => item.Value == utilisateurId)
+            .Select(item => (item.Key.Fournisseur, item.Key.CleFournisseur, (string?)item.Key.Fournisseur))
+            .ToList();
+        return Task.FromResult(logins);
+    }
+
+    public Task<(string? UtilisateurId, string? NomAffiche)> TrouverParLoginAsync(
+        string fournisseur,
+        string cleFournisseur,
+        CancellationToken ct = default)
+    {
+        var resultat = _logins.TryGetValue((fournisseur, cleFournisseur), out var utilisateurId)
+            ? (UtilisateurId: (string?)utilisateurId, NomAffiche: (string?)null)
+            : (UtilisateurId: (string?)null, NomAffiche: (string?)null);
+        return Task.FromResult(resultat);
+    }
+
+    public Task<bool> AUnMotDePasseAsync(string utilisateurId, CancellationToken ct = default)
+    {
+        if (!_utilisateursParId.ContainsKey(utilisateurId))
+        {
+            throw new InvalidOperationException("L'utilisateur à modifier est introuvable.");
+        }
+
+        return Task.FromResult(_motsDePasse.ContainsKey(utilisateurId));
+    }
+
+    public Task SupprimerAsync(string utilisateurId, CancellationToken ct = default)
+    {
+        _utilisateursParId.Remove(utilisateurId);
+        _rolesParUtilisateur.Remove(utilisateurId);
+        _motsDePasse.Remove(utilisateurId);
         return Task.CompletedTask;
     }
 }

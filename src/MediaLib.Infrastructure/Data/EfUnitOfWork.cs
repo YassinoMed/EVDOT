@@ -2,12 +2,15 @@ namespace MediaLib.Infrastructure.Data;
 
 using MediaLib.Application.Exceptions;
 using MediaLib.Application.Ports;
+using MediaLib.Domain.Entities;
 using MediaLib.Infrastructure.Data.Repositories;
+using MediaLib.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 
 public sealed class EfUnitOfWork : IUnitOfWork
 {
     private readonly AppDbContext _db;
+    private readonly INotificationEmailCanal? _notificationEmailCanal;
     private ILivreRepository? _livres;
     private IAuteurRepository? _auteurs;
     private ICategorieRepository? _categories;
@@ -21,7 +24,11 @@ public sealed class EfUnitOfWork : IUnitOfWork
     private IExemplaireRepository? _exemplaires;
     private IJournalAuditRepository? _journalAudit;
 
-    public EfUnitOfWork(AppDbContext db) => _db = db;
+    public EfUnitOfWork(AppDbContext db, INotificationEmailCanal? notificationEmailCanal = null)
+    {
+        _db = db;
+        _notificationEmailCanal = notificationEmailCanal;
+    }
 
     public ILivreRepository Livres => _livres ??= new EfLivreRepository(_db);
     public IAuteurRepository Auteurs => _auteurs ??= new EfAuteurRepository(_db);
@@ -38,14 +45,55 @@ public sealed class EfUnitOfWork : IUnitOfWork
 
     public async Task<int> EnregistrerAsync(CancellationToken ct = default)
     {
+        var nouvellesNotifications = _notificationEmailCanal is null
+            ? []
+            : _db.ChangeTracker
+                .Entries<Notification>()
+                .Where(entry => entry.State == EntityState.Added)
+                .Select(entry => new NotificationEmailDemande(
+                    entry.Entity.UtilisateurId,
+                    entry.Entity.Type,
+                    entry.Entity.Titre,
+                    entry.Entity.Message,
+                    entry.Entity.Lien))
+                .ToList();
+
         try
         {
-            return await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+            var ecrits = await _db.SaveChangesAsync(ct).ConfigureAwait(false);
+            foreach (var notification in nouvellesNotifications)
+            {
+                _notificationEmailCanal?.Enfiler(notification);
+            }
+
+            return ecrits;
         }
         catch (DbUpdateConcurrencyException exception)
         {
             throw new ConcurrencyException(exception.Message, exception);
         }
+        catch (DbUpdateException exception) when (EstViolationUnique(exception))
+        {
+            // Course « vérifier puis insérer » perdue (favoris, ISBN, code-barres, avis…) :
+            // la ressource a été créée simultanément → 409 métier plutôt qu'une erreur 500.
+            throw new ConcurrencyException(exception.Message, exception);
+        }
+    }
+
+    /// <summary>Détecte une violation d'unicité SQLite (19) ou SQL Server (2601/2627).</summary>
+    private static bool EstViolationUnique(DbUpdateException exception)
+    {
+        if (exception.InnerException is Microsoft.Data.Sqlite.SqliteException sqlite)
+        {
+            return sqlite.SqliteErrorCode == 19;
+        }
+
+        if (exception.InnerException is Microsoft.Data.SqlClient.SqlException sqlServer)
+        {
+            return sqlServer.Number is 2601 or 2627;
+        }
+
+        return false;
     }
 
     public void Clear() => _db.ChangeTracker.Clear();

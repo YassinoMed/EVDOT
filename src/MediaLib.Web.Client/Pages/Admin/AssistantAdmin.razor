@@ -1,0 +1,181 @@
+@page "/admin/assistant"
+@rendermode InteractiveAuto
+@attribute [Authorize(Policy = Politiques.EstAdmin)]
+@inject IAssistantApi AssistantApi
+
+<PageTitle>Assistant (admin) — MediaLib</PageTitle>
+
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Administration</p>
+        <h1>Assistant documentaire</h1>
+        <p>Indicateurs agrégés, signalements et réindexation. Le contenu des conversations reste privé.</p>
+    </div>
+    <button class="btn btn-primary" type="button" @onclick="ReindexerAsync" disabled="@_reindex">
+        Réindexer le catalogue
+    </button>
+</section>
+
+@if (_message is not null)
+{
+    <div class="alert alert--success" role="status" aria-live="polite">@_message</div>
+}
+
+@if (_erreur is not null)
+{
+    <div class="alert alert--error" role="alert">@_erreur</div>
+}
+
+@if (_chargement)
+{
+    <div class="page-loading" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Chargement des indicateurs…</span>
+    </div>
+}
+else if (_stats is not null)
+{
+    <section class="stat-grid" aria-label="Indicateurs de l'assistant">
+        <div class="stat-card"><span class="stat-card__value">@_stats.Conversations</span><span class="stat-card__label">Conversations</span></div>
+        <div class="stat-card"><span class="stat-card__value">@_stats.Messages</span><span class="stat-card__label">Messages</span></div>
+        <div class="stat-card"><span class="stat-card__value">@_stats.Messages24h</span><span class="stat-card__label">Messages (24 h)</span></div>
+        <div class="stat-card"><span class="stat-card__value">@_stats.UtilisateursActifs24h</span><span class="stat-card__label">Utilisateurs actifs (24 h)</span></div>
+        <div class="stat-card"><span class="stat-card__value">@_stats.SignalementsOuverts</span><span class="stat-card__label">Signalements ouverts</span></div>
+        <div class="stat-card"><span class="stat-card__value">@_stats.ChunksIndex</span><span class="stat-card__label">Fragments indexés</span></div>
+    </section>
+
+    <section class="panel" aria-label="État de l'index et usage des fournisseurs">
+        <h2>État de l'index</h2>
+        <p>
+            Statut : <strong>@(_stats.StatutIndex ?? "jamais indexé")</strong>
+            @if (_stats.DerniereIndexation is { } date)
+            {
+                <span> — dernière indexation @date.LocalDateTime.ToString("g")</span>
+            }
+        </p>
+        @if (_stats.UsageParFournisseur.Count > 0)
+        {
+            <h3>Usage (24 h)</h3>
+            <ul>
+                @foreach (var usage in _stats.UsageParFournisseur)
+                {
+                    <li>@usage.Fournisseur : @usage.Messages réponse(s)</li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="panel" aria-label="Signalements">
+        <h2>Signalements (@_signalements.Total)</h2>
+        @if (_signalements.Items.Count == 0)
+        {
+            <p class="muted">Aucun signalement à traiter.</p>
+        }
+        else
+        {
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Reçu le</th>
+                        <th scope="col">Statut</th>
+                        <th scope="col">Motif</th>
+                        <th scope="col">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var signalement in _signalements.Items)
+                    {
+                        <tr>
+                            <td>@signalement.CreeLe.LocalDateTime.ToString("g")</td>
+                            <td><span class="badge">@signalement.Statut</span></td>
+                            <td>@signalement.Motif</td>
+                            <td>
+                                @if (signalement.Statut == "ouvert")
+                                {
+                                    <button class="btn btn-outline btn-sm" type="button"
+                                            @onclick='() => TraiterAsync(signalement.Id, "traite")'>Marquer traité</button>
+                                    <button class="btn btn-ghost btn-sm" type="button"
+                                            @onclick='() => TraiterAsync(signalement.Id, "rejete")'>Rejeter</button>
+                                }
+                                else
+                                {
+                                    <span class="muted">@signalement.Decision</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+}
+
+@code {
+    private AssistantAdminStats? _stats;
+    private PagedResult<AssistantSignalementDto> _signalements = new();
+    private string? _erreur;
+    private string? _message;
+    private bool _chargement;
+    private bool _reindex;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _chargement = true;
+        _erreur = null;
+        try
+        {
+            _stats = await AssistantApi.StatistiquesAdminAsync(CancellationToken.None);
+            _signalements = await AssistantApi.SignalementsAsync(null, 1, 50, CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _erreur = "Les indicateurs de l'assistant n'ont pas pu être chargés.";
+        }
+        finally
+        {
+            _chargement = false;
+        }
+    }
+
+    private async Task TraiterAsync(Guid id, string decision)
+    {
+        _erreur = null;
+        _message = null;
+        try
+        {
+            await AssistantApi.TraiterSignalementAsync(id, decision, null, CancellationToken.None);
+            _message = decision == "traite" ? "Signalement marqué comme traité." : "Signalement rejeté.";
+            await ChargerAsync();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _erreur = "Le signalement n'a pas pu être mis à jour.";
+        }
+    }
+
+    private async Task ReindexerAsync()
+    {
+        _reindex = true;
+        _erreur = null;
+        _message = null;
+        try
+        {
+            var resultat = await AssistantApi.ReindexerAsync(CancellationToken.None);
+            _message = $"Réindexation terminée : {resultat.ChunksMisAJour} fragment(s), {resultat.DureeSecondes.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s.";
+            await ChargerAsync();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _erreur = "La réindexation a échoué (fournisseur d'embedding indisponible ?).";
+        }
+        finally
+        {
+            _reindex = false;
+        }
+    }
+}

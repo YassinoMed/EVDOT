@@ -1,5 +1,6 @@
 namespace MediaLib.Application.Services;
 
+using MediaLib.Application.Observabilite;
 using MediaLib.Application.Ports;
 using MediaLib.Domain;
 using MediaLib.Domain.Entities;
@@ -50,6 +51,7 @@ public sealed class AvisService : IAvisService
         var avis = creation.Valeur!;
         await _uow.Avis.AjouterAsync(avis, ct).ConfigureAwait(false);
         await _uow.EnregistrerAsync(ct).ConfigureAwait(false);
+        MetriquesMetier.AvisPublie();
         return Resultat<AvisDto>.Succes(await MapperAsync(avis, ct).ConfigureAwait(false));
     }
 
@@ -102,6 +104,7 @@ public sealed class AvisService : IAvisService
 
         await NotifierAuteurAsync(avis, approuve: true, ct).ConfigureAwait(false);
         await _uow.EnregistrerAsync(ct).ConfigureAwait(false);
+        MetriquesMetier.AvisModere("approuve");
         return Resultat<bool>.Succes(true);
     }
 
@@ -124,6 +127,7 @@ public sealed class AvisService : IAvisService
 
         await NotifierAuteurAsync(avis, approuve: false, ct).ConfigureAwait(false);
         await _uow.EnregistrerAsync(ct).ConfigureAwait(false);
+        MetriquesMetier.AvisModere("refuse");
         return Resultat<bool>.Succes(true);
     }
 

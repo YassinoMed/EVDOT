@@ -39,4 +39,15 @@ public sealed class AdminApi(IBffTransport transport) : BffApiClient(transport),
             $"/api/admin/utilisateurs/{Uri.EscapeDataString(utilisateurId)}/reactiver",
             cancellationToken);
     }
+
+    public async Task SupprimerUtilisateurAsync(
+        string utilisateurId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(utilisateurId);
+        await SendAsync(
+            HttpMethod.Delete,
+            $"/api/admin/utilisateurs/{Uri.EscapeDataString(utilisateurId)}",
+            cancellationToken);
+    }
 }

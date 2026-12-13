@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using MediaLib.Api.Features.Admin;
 using MediaLib.Api.Features.Amendes;
+using MediaLib.Api.Features.Assistant;
 using MediaLib.Api.Features.Auteurs;
 using MediaLib.Api.Features.Auth;
 using MediaLib.Api.Features.Avis;
@@ -14,6 +16,7 @@ using MediaLib.Api.Features.JournalAudit;
 using MediaLib.Api.Features.Livres;
 using MediaLib.Api.Features.Notifications;
 using MediaLib.Api.Features.Rapports;
+using MediaLib.Api.Features.Recommendations;
 using MediaLib.Api.Features.Reservations;
 using MediaLib.Api.Features.Statistiques;
 using MediaLib.Api.Infrastructure;
@@ -27,20 +30,21 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Caching.Hybrid;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Scalar.AspNetCore;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Logging.ClearProviders();
-builder.Logging.AddJsonConsole(options =>
-{
-    options.IncludeScopes = true;
-    options.UseUtcTimestamp = true;
-    options.TimestampFormat = "O";
-});
+// E6-1 : logs structurés Serilog (config dans appsettings.json "Serilog"),
+// TraceId corrélé via FromLogContext + ReadFrom.Services.
+builder.Host.UseSerilog((context, services, configuration) => configuration
+    .ReadFrom.Configuration(context.Configuration)
+    .ReadFrom.Services(services)
+    .Enrich.FromLogContext());
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddValidation();
@@ -114,10 +118,31 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true,
             }));
+    options.AddPolicy("assistant", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            $"assistant:{httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnu"}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true,
+            }));
+    options.AddPolicy("assistant-admin", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            $"assistant-admin:{httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "inconnu"}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true,
+            }));
 });
 
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database");
+builder.Services.AddHybridCache(); // ADR 0019 : cache de lecture du catalogue
 builder.Services.AddOpenApi();
 
 // Observabilité : traces et métriques OTLP (activées si Observabilite:Otlp:Endpoint est défini).
@@ -132,7 +157,10 @@ builder.Services
     .WithMetrics(metrics => metrics
         .AddAspNetCoreInstrumentation()
         .AddHttpClientInstrumentation()
-        .AddRuntimeInstrumentation());
+        .AddRuntimeInstrumentation()
+        .AddMeter("MediaLib.Assistant")
+        .AddMeter("MediaLib.Recommendations")
+        .AddMeter("MediaLib.Workflows"));
 
 if (!string.IsNullOrWhiteSpace(endpointOtlp))
 {
@@ -158,6 +186,20 @@ app.Use(async (context, next) =>
     }
 
     await next().ConfigureAwait(false);
+
+    // ADR 0019 : toute écriture /api réussie invalide le cache du catalogue
+    // (tag partagé), pour que la liste reflète immédiatement la mutation.
+    if (!HttpMethods.IsGet(context.Request.Method)
+        && context.Request.Path.StartsWithSegments("/api")
+        && context.Response.StatusCode is >= 200 and < 400)
+    {
+        var cache = context.RequestServices.GetService<HybridCache>();
+        if (cache is not null)
+        {
+            await cache.RemoveByTagAsync(CacheCatalogue.Tag, context.RequestAborted)
+                .ConfigureAwait(false);
+        }
+    }
 });
 
 if (!app.Environment.IsDevelopment())
@@ -189,6 +231,10 @@ app.MapCompteProfilEndpoints();
 app.MapAdminEndpoints();
 app.MapJournalAuditEndpoints();
 app.MapMaintenanceEndpoints();
+app.MapAssistantEndpoints();
+app.MapAdminAssistantEndpoints();
+app.MapRecommandationsEndpoints();
+app.MapAuthExternesEndpoints();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions
 {

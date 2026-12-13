@@ -1,0 +1,74 @@
+@page "/assistant"
+@rendermode InteractiveAuto
+@attribute [Authorize]
+@implements IDisposable
+@inject IAssistantApi AssistantApi
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Assistant — MediaLib</PageTitle>
+
+<section class="page-header assistant-page-header">
+    <div>
+        <p class="eyebrow">Assistant documentaire</p>
+        <h1>Assistant MediaLib</h1>
+        <p>Posez vos questions sur le catalogue et sur votre espace. Chaque réponse cite ses sources.</p>
+    </div>
+</section>
+
+<div class="assistant-shell">
+    <AssistantConversationList Conversations="_conversations"
+                               SelectedId="_conversationId"
+                               Loading="_chargementConversations"
+                               Busy="_envoi || _suppressionEnCours"
+                               OnSelect="ChoisirConversationAsync"
+                               OnNew="NouvelleConversation"
+                               OnDeleteRequested="DemanderSuppression" />
+
+    <section class="assistant-espace" aria-labelledby="assistant-fil-titre">
+        <h2 id="assistant-fil-titre" class="visually-hidden">Conversation avec l'assistant</h2>
+
+        <AssistantErrorState Erreur="_erreur"
+                             OnRetry="ReprendreDernierEnvoi"
+                             OnDismiss="FermerErreur" />
+
+        @if (_annonce is not null)
+        {
+            <p class="assistant-annonce" role="status">@_annonce</p>
+        }
+
+        <AssistantChatWindow Messages="_messages"
+                             Loading="_chargementConversation"
+                             Sending="_envoi"
+                             Authenticated="_authentifie"
+                             EstAdmin="_estAdmin"
+                             FeedbackMessageId="_signalementMessageId"
+                             FeedbackBusy="_signalementEnCours"
+                             FeedbackEnvoye="_signalementEnvoye"
+                             FeedbackErreur="_signalementErreur"
+                             OnSuggestionSelected="ChoisirSuggestion"
+                             OnRetry="ReprendreEnvoiAsync"
+                             OnReportOpen="OuvrirSignalement"
+                             OnReportCancel="AnnulerSignalement"
+                             OnReportSubmit="EnvoyerSignalementAsync" />
+
+        <div class="assistant-composeur">
+            <AssistantQuestionInput @ref="_saisie"
+                                    Id="assistant-question"
+                                    Value="@_question"
+                                    ValueChanged="SurQuestionModifiee"
+                                    Disabled="_envoi"
+                                    Sending="_envoi"
+                                    Placeholder="Posez votre question sur le catalogue ou votre espace…"
+                                    OnSubmit="EnvoyerAsync" />
+        </div>
+    </section>
+</div>
+
+<ConfirmationModal IsOpen="_conversationASupprimer is not null"
+                   Title="Supprimer cette conversation ?"
+                   Message="@($"La conversation « {_conversationASupprimer?.Titre} » et ses messages seront définitivement supprimés.")"
+                   ConfirmLabel="Supprimer"
+                   BusyLabel="Suppression…"
+                   Busy="_suppressionEnCours"
+                   OnConfirm="ConfirmerSuppressionAsync"
+                   OnCancel="AnnulerSuppression" />

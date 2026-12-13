@@ -17,5 +17,12 @@ services:
       retries: 10
       start_period: 30s
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: medialib-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
 volumes:
   medialib_db_data:

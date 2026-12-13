@@ -115,6 +115,12 @@
                                                 Réactiver
                                             </button>
                                         }
+                                        <button class="btn btn-sm btn-danger"
+                                                type="button"
+                                                disabled="@(_actionEnCoursId == utilisateur.Id)"
+                                                @onclick="() => DemanderSuppression(utilisateur)">
+                                            Supprimer
+                                        </button>
                                     }
                                 </td>
                             </tr>
@@ -178,16 +184,26 @@
                    OnConfirm="ConfirmerDesactivationAsync"
                    OnCancel="AnnulerDesactivation" />
 
+<ConfirmationModal IsOpen="_suppressionOuverte"
+                   Title="Supprimer ce compte ?"
+                   Message="@($"Le compte « {_utilisateurASupprimer?.Email} » sera définitivement supprimé, avec tous ses jetons de session. Cette action est irréversible.")"
+                   ConfirmLabel="Supprimer"
+                   CancelLabel="Annuler"
+                   OnConfirm="ConfirmerSuppressionAsync"
+                   OnCancel="AnnulerSuppression" />
+
 @code {
     private readonly List<UtilisateurAdminDto> _utilisateurs = [];
     private UtilisateurAdminDto? _utilisateurSelectionne;
     private UtilisateurAdminDto? _utilisateurADesactiver;
+    private UtilisateurAdminDto? _utilisateurASupprimer;
     private RoleFormModel _roleModel = new();
     private EditContext _roleEditContext = new(new RoleFormModel());
     private string? _utilisateurIdCourant;
     private string? _actionEnCoursId;
     private bool _loading = true;
     private bool _desactivationOuverte;
+    private bool _suppressionOuverte;
     private bool _actionEnCours;
     private string? _messageSucces;
     private string? _messageErreur;
@@ -320,6 +336,52 @@
         catch (HttpRequestException)
         {
             _messageErreur = "Le service d'administration est momentanément inaccessible.";
+        }
+        finally
+        {
+            _actionEnCours = false;
+        }
+    }
+
+    private void DemanderSuppression(UtilisateurAdminDto utilisateur)
+    {
+        _utilisateurASupprimer = utilisateur;
+        _suppressionOuverte = true;
+        _messageErreur = null;
+    }
+
+    private void AnnulerSuppression()
+    {
+        _suppressionOuverte = false;
+        _utilisateurASupprimer = null;
+    }
+
+    private async Task ConfirmerSuppressionAsync()
+    {
+        if (_utilisateurASupprimer is null)
+        {
+            return;
+        }
+
+        _actionEnCours = true;
+        _messageErreur = null;
+
+        try
+        {
+            await AdminApi.SupprimerUtilisateurAsync(_utilisateurASupprimer.Id);
+            _messageSucces = $"Le compte {GetNom(_utilisateurASupprimer)} a été supprimé.";
+            AnnulerSuppression();
+            await ChargerAsync();
+        }
+        catch (ApiException exception)
+        {
+            _messageErreur = exception.Detail ?? exception.Title;
+            AnnulerSuppression();
+        }
+        catch (HttpRequestException)
+        {
+            _messageErreur = "Le service d'administration est momentanément inaccessible.";
+            AnnulerSuppression();
         }
         finally
         {

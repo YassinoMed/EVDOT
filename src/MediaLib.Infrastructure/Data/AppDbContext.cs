@@ -2,6 +2,7 @@ namespace MediaLib.Infrastructure.Data;
 
 using MediaLib.Domain.Entities;
 using MediaLib.Domain.ValueObjects;
+using MediaLib.Domain.Workflows;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +36,16 @@ public sealed class AppDbContext : IdentityDbContext<AppUser>
     public DbSet<Avis> Avis => Set<Avis>();
     public DbSet<Exemplaire> Exemplaires => Set<Exemplaire>();
     public DbSet<JournalAudit> JournalAudit => Set<JournalAudit>();
+    public DbSet<AssistantConversation> AssistantConversations => Set<AssistantConversation>();
+    public DbSet<AssistantMessage> AssistantMessages => Set<AssistantMessage>();
+    public DbSet<AssistantCitation> AssistantCitations => Set<AssistantCitation>();
+    public DbSet<AssistantIndexChunk> AssistantIndexChunks => Set<AssistantIndexChunk>();
+    public DbSet<AssistantReport> AssistantReports => Set<AssistantReport>();
+    public DbSet<WorkflowDefinition> WorkflowDefinitions => Set<WorkflowDefinition>();
+    public DbSet<WorkflowRun> WorkflowRuns => Set<WorkflowRun>();
+    public DbSet<WorkflowApproval> WorkflowApprovals => Set<WorkflowApproval>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<AssistantIndexState> AssistantIndexStates => Set<AssistantIndexState>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -370,6 +381,184 @@ public sealed class AppDbContext : IdentityDbContext<AppUser>
 
             entity.HasIndex(entree => entree.Date).HasDatabaseName("IX_JournalAudit_Date");
             entity.HasIndex(entree => entree.UtilisateurId).HasDatabaseName("IX_JournalAudit_UtilisateurId");
+        });
+
+        builder.Entity<AssistantConversation>(entity =>
+        {
+            entity.ToTable("AssistantConversations");
+            entity.HasKey(conversation => conversation.Id);
+            entity.Property(conversation => conversation.UtilisateurId).IsRequired().HasMaxLength(450);
+            entity.Property(conversation => conversation.Titre).IsRequired().HasMaxLength(120);
+
+            entity.HasIndex(conversation => new { conversation.UtilisateurId, conversation.MisAJourLe })
+                .HasDatabaseName("IX_AssistantConversations_UtilisateurId_Maj");
+
+            entity.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(conversation => conversation.UtilisateurId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<AssistantMessage>(entity =>
+        {
+            entity.ToTable("AssistantMessages");
+            entity.HasKey(message => message.Id);
+            entity.Property(message => message.Contenu).IsRequired().HasMaxLength(8000);
+            entity.Property(message => message.Fournisseur).HasMaxLength(50);
+            entity.Property(message => message.Modele).HasMaxLength(100);
+
+            entity.HasIndex(message => new { message.ConversationId, message.CreeLe })
+                .HasDatabaseName("IX_AssistantMessages_Conversation_Date");
+            entity.HasIndex(message => new { message.Role, message.CreeLe })
+                .HasDatabaseName("IX_AssistantMessages_Role_Date");
+
+            entity.HasOne<AssistantConversation>()
+                .WithMany()
+                .HasForeignKey(message => message.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<AssistantCitation>(entity =>
+        {
+            entity.ToTable("AssistantCitations");
+            entity.HasKey(citation => citation.Id);
+            entity.Property(citation => citation.TypeSource).IsRequired().HasMaxLength(50);
+            entity.Property(citation => citation.SourceId).IsRequired().HasMaxLength(100);
+            entity.Property(citation => citation.Titre).IsRequired().HasMaxLength(200);
+            entity.Property(citation => citation.Url).HasMaxLength(500);
+            entity.Property(citation => citation.Extrait).HasMaxLength(400);
+
+            entity.HasIndex(citation => citation.MessageId).HasDatabaseName("IX_AssistantCitations_MessageId");
+
+            entity.HasOne<AssistantMessage>()
+                .WithMany()
+                .HasForeignKey(citation => citation.MessageId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<AssistantIndexChunk>(entity =>
+        {
+            entity.ToTable("AssistantIndexChunks");
+            entity.HasKey(chunk => chunk.Id);
+            entity.Property(chunk => chunk.TypeSource).IsRequired().HasMaxLength(50);
+            entity.Property(chunk => chunk.SourceId).IsRequired().HasMaxLength(100);
+            entity.Property(chunk => chunk.Titre).IsRequired().HasMaxLength(200);
+            entity.Property(chunk => chunk.Url).HasMaxLength(500);
+            entity.Property(chunk => chunk.ContenuHash).IsRequired().HasMaxLength(64);
+            entity.Property(chunk => chunk.Vecteur).IsRequired();
+
+            entity.HasIndex(chunk => new { chunk.TypeSource, chunk.SourceId })
+                .IsUnique()
+                .HasDatabaseName("UX_AssistantIndexChunks_Source");
+            entity.HasIndex(chunk => chunk.Actif).HasDatabaseName("IX_AssistantIndexChunks_Actif");
+        });
+
+        builder.Entity<AssistantReport>(entity =>
+        {
+            entity.ToTable("AssistantReports");
+            entity.HasKey(signalement => signalement.Id);
+            entity.Property(signalement => signalement.UtilisateurId).IsRequired().HasMaxLength(450);
+            entity.Property(signalement => signalement.Motif).IsRequired().HasMaxLength(500);
+            entity.Property(signalement => signalement.TraitePar).HasMaxLength(450);
+            entity.Property(signalement => signalement.Decision).HasMaxLength(500);
+
+            entity.HasIndex(signalement => new { signalement.Statut, signalement.CreeLe })
+                .HasDatabaseName("IX_AssistantReports_Statut_Date");
+            entity.HasIndex(signalement => signalement.MessageId).HasDatabaseName("IX_AssistantReports_MessageId");
+
+            entity.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(signalement => signalement.UtilisateurId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<AssistantIndexState>(entity =>
+        {
+            entity.ToTable("AssistantIndexStates");
+            entity.HasKey(etat => etat.Id);
+            entity.Property(etat => etat.Statut).IsRequired().HasMaxLength(50);
+            entity.Property(etat => etat.DerniereErreur).HasMaxLength(500);
+        });
+
+        builder.Entity<WorkflowDefinition>(entity =>
+        {
+            entity.ToTable("WorkflowDefinitions");
+            entity.HasKey(definition => definition.Id);
+            entity.Property(definition => definition.Cle).IsRequired().HasMaxLength(WorkflowDefinition.CleLongueurMax);
+            entity.Property(definition => definition.Nom).IsRequired().HasMaxLength(WorkflowDefinition.NomLongueurMax);
+            entity.Property(definition => definition.Description).HasMaxLength(500);
+            entity.Property(definition => definition.Declencheur).IsRequired().HasMaxLength(100);
+            entity.Property(definition => definition.GrapheJson).IsRequired();
+            entity.Property(definition => definition.CreeParUtilisateurId).IsRequired().HasMaxLength(450);
+            entity.Property(definition => definition.DateCreation).IsRequired();
+            entity.Property(definition => definition.DateMiseAJour).IsRequired();
+
+            entity.HasIndex(definition => definition.Cle).HasDatabaseName("IX_WorkflowDefinitions_Cle");
+            entity.HasIndex(definition => new { definition.Cle, definition.Version })
+                .IsUnique()
+                .HasDatabaseName("UX_WorkflowDefinitions_Cle_Version");
+            entity.HasIndex(definition => new { definition.Statut, definition.Declencheur })
+                .HasDatabaseName("IX_WorkflowDefinitions_Statut_Declencheur");
+        });
+
+        builder.Entity<WorkflowRun>(entity =>
+        {
+            entity.ToTable("WorkflowRuns");
+            entity.HasKey(run => run.Id);
+            entity.Property(run => run.Declencheur).IsRequired().HasMaxLength(100);
+            entity.Property(run => run.PayloadJson).IsRequired();
+            entity.Property(run => run.CorrelationId).IsRequired().HasMaxLength(200);
+            entity.Property(run => run.EtapeCourante).IsRequired().HasMaxLength(100);
+            entity.Property(run => run.Erreur).HasMaxLength(WorkflowRun.ErreurLongueurMax);
+            entity.Property(run => run.DateCreation).IsRequired();
+            entity.Property(run => run.DateMiseAJour).IsRequired();
+
+            entity.HasIndex(run => run.CorrelationId).IsUnique().HasDatabaseName("UX_WorkflowRuns_CorrelationId");
+            entity.HasIndex(run => new { run.Statut, run.ProchaineExecution })
+                .HasDatabaseName("IX_WorkflowRuns_Statut_ProchaineExecution");
+            entity.HasIndex(run => run.WorkflowDefinitionId).HasDatabaseName("IX_WorkflowRuns_DefinitionId");
+
+            entity.HasOne<WorkflowDefinition>()
+                .WithMany()
+                .HasForeignKey(run => run.WorkflowDefinitionId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<WorkflowApproval>(entity =>
+        {
+            entity.ToTable("WorkflowApprovals");
+            entity.HasKey(approbation => approbation.Id);
+            entity.Property(approbation => approbation.EtapeId).IsRequired().HasMaxLength(100);
+            entity.Property(approbation => approbation.RoleApprobateur).IsRequired().HasMaxLength(50);
+            entity.Property(approbation => approbation.Commentaire).HasMaxLength(WorkflowApproval.CommentaireLongueurMax);
+            entity.Property(approbation => approbation.DecisionPar).HasMaxLength(450);
+            entity.Property(approbation => approbation.DateCreation).IsRequired();
+            entity.Property(approbation => approbation.DateExpiration).IsRequired();
+
+            entity.HasIndex(approbation => new { approbation.Statut, approbation.DateExpiration })
+                .HasDatabaseName("IX_WorkflowApprovals_Statut_Expiration");
+
+            entity.HasOne<WorkflowRun>()
+                .WithMany()
+                .HasForeignKey(approbation => approbation.WorkflowRunId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<OutboxMessage>(entity =>
+        {
+            entity.ToTable("OutboxMessages");
+            entity.HasKey(message => message.Id);
+            entity.Property(message => message.Type).IsRequired().HasMaxLength(100);
+            entity.Property(message => message.AggregateId).IsRequired().HasMaxLength(100);
+            entity.Property(message => message.PayloadJson).IsRequired();
+            entity.Property(message => message.CorrelationId).IsRequired().HasMaxLength(200);
+            entity.Property(message => message.DerniereErreur).HasMaxLength(300);
+            entity.Property(message => message.OccurredOn).IsRequired();
+
+            entity.HasIndex(message => new { message.Statut, message.OccurredOn })
+                .HasDatabaseName("IX_OutboxMessages_Statut_OccurredOn");
+            entity.HasIndex(message => new { message.Type, message.AggregateId, message.Statut })
+                .HasDatabaseName("IX_OutboxMessages_Type_Aggregate_Statut");
         });
     }
 }
