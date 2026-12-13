@@ -47,21 +47,18 @@ public sealed class ProfilPageTests
     {
         var contexte = new BunitContext();
         contexte.JSInterop.Mode = JSRuntimeMode.Loose;
-        compteApi = new FakeCompteApi();
-        contexte.Services.AddSingleton<IAuthApi>(new FakeAuthApi(profil));
+        compteApi = new FakeCompteApi(profil);
         contexte.Services.AddSingleton<ICompteApi>(compteApi);
         return contexte;
     }
 
-    private sealed class FakeAuthApi(ProfilDto profil) : IAuthApi
-    {
-        public Task<ProfilDto?> ObtenirProfilAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<ProfilDto?>(profil);
-    }
-
-    private sealed class FakeCompteApi : ICompteApi
+    private sealed class FakeCompteApi(ProfilDto profil) : ICompteApi
     {
         public ProfilMajRequest? DerniereDemande { get; private set; }
+
+        public Task<ProfilDto> ObtenirMoiAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(profil);
+
 
         public Task<ProfilDto> ModifierProfilAsync(
             ProfilMajRequest demande,

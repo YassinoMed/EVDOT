@@ -1,7 +1,6 @@
 @page "/profil"
 @rendermode InteractiveAuto
 @attribute [Authorize]
-@inject IAuthApi AuthApi
 @inject ICompteApi CompteApi
 
 <PageTitle>Mon profil — MediaLib</PageTitle>
@@ -82,13 +81,7 @@ else if (_model is not null)
     {
         try
         {
-            var profil = await AuthApi.ObtenirProfilAsync();
-            if (profil is null)
-            {
-                _erreur = "Votre profil est momentanément indisponible. Rechargez la page puis réessayez.";
-                return;
-            }
-
+            var profil = await CompteApi.ObtenirMoiAsync();
             _model = ProfilFormModel.DepuisProfil(profil);
             _editContext = new EditContext(_model);
         }

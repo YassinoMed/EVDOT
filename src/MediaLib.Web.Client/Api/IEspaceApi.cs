@@ -247,6 +247,8 @@ public sealed class StatistiquesApi(IBffTransport transport) : BffApiClient(tran
 
 public interface ICompteApi
 {
+    Task<ProfilDto> ObtenirMoiAsync(CancellationToken cancellationToken = default);
+
     Task<ProfilDto> ModifierProfilAsync(ProfilMajRequest demande, CancellationToken cancellationToken = default);
 
     Task<DeuxFacteursEtatDto> EtatDeuxFacteursAsync(CancellationToken cancellationToken = default);
@@ -262,6 +264,12 @@ public interface ICompteApi
 
 public sealed class CompteApi(IBffTransport transport) : BffApiClient(transport), ICompteApi
 {
+    // /api/auth/moi (et non /bff/user) : chemin /api valide dans les deux modes de rendu
+    // (proxy BFF côté navigateur, appel direct à l'API avec le jeton de session côté serveur).
+    public Task<ProfilDto> ObtenirMoiAsync(
+        CancellationToken cancellationToken = default) =>
+        GetAsync<ProfilDto>("/api/auth/moi", cancellationToken);
+
     public Task<ProfilDto> ModifierProfilAsync(
         ProfilMajRequest demande,
         CancellationToken cancellationToken = default) =>
